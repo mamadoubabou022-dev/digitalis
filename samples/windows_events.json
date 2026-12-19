@@ -1,0 +1,8 @@
+[
+ {"Id":7034,"ProviderName":"Service Control Manager","LevelDisplayName":"Error","TimeCreated":"2026-12-18T09:41:50.0000000Z","MachineName":"WIN11-PC","Message":"The AppService service terminated unexpectedly. It has done this 1 time(s)."},
+ {"Id":1000,"ProviderName":"Application Error","LevelDisplayName":"Error","TimeCreated":"2026-12-18T09:42:05.0000000Z","MachineName":"WIN11-PC","Message":"Faulting application name: app.exe, version: 1.2.0.0, faulting module name: ntdll.dll"},
+ {"Id":1002,"ProviderName":"Application Hang","LevelDisplayName":"Error","TimeCreated":"2026-12-18T09:42:11.0000000Z","MachineName":"WIN11-PC","Message":"The program app.exe stopped interacting with Windows and was closed. connectionString=Server=db;User=sa;Password=Hunter2"},
+ {"Id":1014,"ProviderName":"Microsoft-Windows-DNS-Client","LevelDisplayName":"Warning","TimeCreated":"2026-12-18T09:43:00.0000000Z","MachineName":"WIN11-PC","Message":"Name resolution for the name example.org timed out after none of the configured DNS servers responded."},
+ {"Id":41,"ProviderName":"Microsoft-Windows-Kernel-Power","LevelDisplayName":"Critical","TimeCreated":"2026-12-18T09:50:00.0000000Z","MachineName":"WIN11-PC","Message":"The system has rebooted without cleanly shutting down first."},
+ {"Id":6005,"ProviderName":"EventLog","LevelDisplayName":"Information","TimeCreated":"2026-12-18T09:51:00.0000000Z","MachineName":"WIN11-PC","Message":"The Event log service was started."}
+]

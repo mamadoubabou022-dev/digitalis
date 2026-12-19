@@ -1,0 +1,83 @@
+"""DIGITALIS — agent de diagnostic de journaux Windows/Linux (application factory Flask)."""
+from __future__ import annotations
+
+import logging
+import os
+
+import click
+from flask import Flask, jsonify, send_from_directory
+
+from app.config import Config
+from app.db import close_db, get_db, init_db, new_id, now
+from app.security.auth import hash_password
+from app.services.ai_adapter import default_adapter
+
+
+def create_app(overrides: dict | None = None, ai_adapter=None) -> Flask:
+    app = Flask(__name__, static_folder="static", static_url_path="/static")
+    app.config.from_object(Config)
+    if overrides:
+        app.config.update(overrides)
+    if app.config.get("SECRET_KEY_IS_EPHEMERAL") and not app.config.get("TESTING"):
+        logging.getLogger("digitalis").warning(
+            "DIGITALIS_SECRET_KEY non défini : clé éphémère (les sessions seront invalidées au redémarrage).")
+    app.extensions["digitalis_ai"] = ai_adapter if ai_adapter is not None else default_adapter(app.config["AI_PROVIDER"])
+    app.teardown_appcontext(close_db)
+
+    from app.api.routes import bp
+    app.register_blueprint(bp)
+
+    with app.app_context():
+        init_db()
+
+    @app.after_request
+    def security_headers(resp):
+        resp.headers["X-Content-Type-Options"] = "nosniff"
+        resp.headers["X-Frame-Options"] = "DENY"
+        resp.headers["Referrer-Policy"] = "no-referrer"
+        resp.headers["Content-Security-Policy"] = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; frame-ancestors 'none'"
+        if resp.mimetype == "application/json":
+            resp.headers["Cache-Control"] = "no-store"
+        return resp
+
+    @app.get("/")
+    def index():
+        return send_from_directory(app.static_folder, "index.html")
+
+    @app.get("/healthz")
+    def healthz():
+        return jsonify({"status": "ok"})
+
+    # Erreurs structurées, sans stack trace ni secret.
+    @app.errorhandler(413)
+    def too_large(_e):
+        return jsonify({"error": {"code": "too_large", "message": "Fichier trop volumineux."}}), 413
+
+    @app.errorhandler(404)
+    def not_found(_e):
+        return jsonify({"error": {"code": "not_found", "message": "Ressource introuvable."}}), 404
+
+    @app.errorhandler(405)
+    def bad_method(_e):
+        return jsonify({"error": {"code": "method_not_allowed", "message": "Méthode non autorisée."}}), 405
+
+    @app.errorhandler(Exception)
+    def unhandled(e):
+        from werkzeug.exceptions import HTTPException
+        if isinstance(e, HTTPException):
+            return jsonify({"error": {"code": e.name.lower().replace(" ", "_"), "message": e.description}}), e.code
+        app.logger.exception("Erreur interne")
+        return jsonify({"error": {"code": "internal_error", "message": "Erreur interne."}}), 500
+
+    @app.cli.command("create-user")
+    @click.argument("email")
+    @click.option("--role", type=click.Choice(["beginner", "technician", "admin"]), default="admin")
+    @click.password_option()
+    def create_user(email, role, password):
+        """Crée un compte (utile pour le premier administrateur)."""
+        get_db().execute("INSERT INTO users(id,email,role,password_hash,status,created_at) VALUES (?,?,?,?,?,?)",
+                         (new_id(), email.lower(), role, hash_password(password), "active", now()))
+        get_db().commit()
+        click.echo(f"Compte {email} ({role}) créé.")
+
+    return app

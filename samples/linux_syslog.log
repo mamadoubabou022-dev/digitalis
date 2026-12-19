@@ -1,0 +1,8 @@
+Dec 18 09:42:01 ubuntu-srv sshd[811]: Failed password for root from 203.0.113.9 port 40122 ssh2
+Dec 18 09:42:04 ubuntu-srv sshd[811]: Failed password for root from 203.0.113.9 port 40124 ssh2
+Dec 18 09:42:07 ubuntu-srv sshd[811]: Failed password for admin from 203.0.113.9 port 40126 ssh2
+Dec 18 09:42:10 ubuntu-srv sshd[811]: Failed password for admin from 203.0.113.9 port 40128 ssh2
+Dec 18 09:42:13 ubuntu-srv sshd[811]: Failed password for ubuntu from 203.0.113.9 port 40130 ssh2
+Dec 18 09:43:20 ubuntu-srv kernel: [ 4321.1] EXT4-fs error (device sda1): ext4_find_entry:1455: inode #2: comm cron
+Dec 18 09:43:21 ubuntu-srv kernel: [ 4321.2] EXT4-fs (sda1): Remounting filesystem read-only
+Dec 18 09:44:02 ubuntu-srv backup[2100]: write failed: No space left on device

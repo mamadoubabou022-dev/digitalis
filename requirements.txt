@@ -1,0 +1,5 @@
+Flask>=3.0
+PyJWT>=2.8
+reportlab>=4.0   # export PDF (optionnel : les exports CSV/JSON/MD fonctionnent sans)
+pytest>=8.0      # tests
+gunicorn>=22.0   # production (Linux)

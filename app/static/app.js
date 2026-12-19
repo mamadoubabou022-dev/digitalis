@@ -1,0 +1,256 @@
+"use strict";
+/* Interface DIGITALIS (JavaScript natif). Tout contenu issu des journaux est inséré via textContent :
+   jamais d'innerHTML avec des données non fiables. */
+
+const root = document.getElementById("app");
+const state = { token: null, user: null, view: "overview", current: null };
+const SEV_FR = { critical: "Critique", error: "Élevée", warning: "Moyenne", info: "Faible", unknown: "Inconnue" };
+const CONF_FR = { low: "faible", medium: "moyenne", high: "élevée" };
+
+function h(tag, attrs, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (k === "class") el.className = v;
+    else if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
+    else if (v !== false && v != null) el.setAttribute(k, v === true ? "" : v);
+  }
+  for (const kid of kids.flat()) if (kid != null && kid !== false) el.append(kid.nodeType ? kid : document.createTextNode(String(kid)));
+  return el;
+}
+const badge = (sev, text) => h("span", { class: "badge b-" + sev }, text || SEV_FR[sev] || sev);
+const fmtDate = (s) => (s ? new Date(s).toLocaleString("fr-FR", { timeZone: "UTC" }) + " UTC" : "—");
+
+async function api(path, opts = {}) {
+  const headers = Object.assign({}, opts.headers || {});
+  if (state.token) headers.Authorization = "Bearer " + state.token;
+  let body = opts.body;
+  if (body && !(body instanceof FormData)) { headers["Content-Type"] = "application/json"; body = JSON.stringify(body); }
+  const res = await fetch("/api" + path, { method: opts.method || "GET", headers, body });
+  if (opts.raw) return res;
+  const data = res.status === 204 ? null : await res.json().catch(() => ({}));
+  if (!res.ok) {
+    if (res.status === 401 && state.token) { state.token = null; render(); }
+    throw new Error((data && data.error && data.error.message) || "Erreur " + res.status);
+  }
+  return data;
+}
+
+function flash(container, kind, text) {
+  container.querySelectorAll(".msg").forEach((n) => n.remove());
+  container.prepend(h("div", { class: "msg " + kind }, text));
+}
+
+/* ------------------------------------------------------------------ connexion */
+function renderAuth() {
+  let mode = "login";
+  const box = h("div", { class: "auth" });
+  const draw = () => {
+    box.replaceChildren(
+      h("h1", {}, "DIGITALIS"), h("p", { class: "sub" }, "Comprendre l'incident. Vérifier la cause. Résoudre en confiance."),
+      h("div", { class: "card" },
+        h("label", {}, "E-mail"), h("input", { type: "email", id: "email", autocomplete: "username" }),
+        h("label", {}, "Mot de passe" + (mode === "register" ? " (10 caractères min.)" : "")),
+        h("input", { type: "password", id: "pw", autocomplete: mode === "login" ? "current-password" : "new-password" }),
+        h("div", { class: "row", style: "margin-top:14px" },
+          h("button", { class: "btn", onclick: submit }, mode === "login" ? "Se connecter" : "Créer le compte"),
+          h("button", { class: "btn sec", onclick: () => { mode = mode === "login" ? "register" : "login"; draw(); } },
+            mode === "login" ? "Créer un compte" : "J'ai déjà un compte"))));
+  };
+  const submit = async () => {
+    const email = box.querySelector("#email").value, password = box.querySelector("#pw").value;
+    try {
+      if (mode === "register") await api("/auth/register", { method: "POST", body: { email, password } });
+      const r = await api("/auth/login", { method: "POST", body: { email, password } });
+      state.token = r.access_token; state.user = r.user;
+      state.user.ai_available = (await api("/me")).ai_available;
+      state.view = "overview"; render();
+    } catch (e) { flash(box, "err", e.message); }
+  };
+  draw();
+  root.replaceChildren(box);
+}
+
+/* ------------------------------------------------------------------ cadre */
+function renderShell(content) {
+  const items = [["overview", "Vue générale"], ["new", "Nouvelle analyse"], ["history", "Historique"],
+    ["library", "Bibliothèque"], ["collectors", "Systèmes & collecteurs"]];
+  const nav = h("nav", {}, h("h1", {}, "DIGITALIS"), h("small", {}, "SYSTEM DIAGNOSTICS"),
+    items.map(([id, label]) => h("button", { class: state.view === id ? "active" : "", onclick: () => go(id) }, label)),
+    h("div", { class: "who" }, state.user.email, h("br"), "Rôle : " + state.user.role,
+      h("br"), h("button", { class: "btn sec small", style: "margin-top:8px;width:auto", onclick: () => { state.token = null; state.user = null; render(); } }, "Déconnexion")));
+  root.replaceChildren(h("div", { class: "layout" }, nav, h("main", {}, content)));
+}
+function go(view, current) { state.view = view; state.current = current || null; render(); }
+
+async function render() {
+  if (!state.token) return renderAuth();
+  const content = h("div", {});
+  renderShell(content);
+  try {
+    if (state.view === "overview") await viewOverview(content);
+    else if (state.view === "new") viewNew(content);
+    else if (state.view === "history") await viewHistory(content);
+    else if (state.view === "report") await viewReport(content);
+    else if (state.view === "library") await viewLibrary(content);
+    else if (state.view === "collectors") await viewCollectors(content);
+  } catch (e) { flash(content, "err", e.message); }
+}
+
+/* ------------------------------------------------------------------ vues */
+async function viewOverview(c) {
+  const hist = await api("/diagnostics");
+  const count = (f) => hist.filter(f).length;
+  c.append(h("h2", {}, "Espace de diagnostic / Vue générale"),
+    h("p", { class: "sub" }, "Analyse locale prioritaire • Données sensibles masquées • Captures ponctuelles (pas de supervision temps réel)"),
+    h("div", { class: "grid" },
+      h("div", { class: "card stat" }, "Diagnostics", h("b", {}, count(() => true))),
+      h("div", { class: "card stat rose" }, "Incidents élevés", h("b", {}, count((d) => d.severity === "critical" || d.severity === "error"))),
+      h("div", { class: "card stat amber" }, "Avertissements", h("b", {}, count((d) => d.severity === "warning"))),
+      h("div", { class: "card stat green" }, "Sans incident", h("b", {}, count((d) => d.severity === "info")))),
+    h("div", { class: "card" }, h("b", {}, "Activité récente"), historyTable(hist.slice(0, 5))));
+}
+
+function historyTable(rows) {
+  if (!rows.length) return h("p", { class: "mut" }, "Aucun diagnostic pour l'instant.");
+  return h("table", {}, h("thead", {}, h("tr", {}, ["Date", "Système", "Gravité", "Résumé"].map((t) => h("th", {}, t)))),
+    h("tbody", {}, rows.map((d) => h("tr", { class: "click", onclick: () => go("report", d.id) },
+      h("td", {}, fmtDate(d.created_at)), h("td", {}, d.os_family), h("td", {}, badge(d.severity)), h("td", {}, d.summary.slice(0, 110))))));
+}
+
+async function viewHistory(c) {
+  const sel = h("select", { onchange: async () => {
+    const rows = await api("/diagnostics" + (sel.value ? "?severity=" + sel.value : ""));
+    holder.replaceChildren(historyTable(rows));
+  } }, h("option", { value: "" }, "Toutes gravités"), ["critical", "error", "warning", "info"].map((s) => h("option", { value: s }, SEV_FR[s])));
+  const holder = h("div", {}, historyTable(await api("/diagnostics")));
+  c.append(h("h2", {}, "Historique"), h("p", { class: "sub" }, "Retrouvez, filtrez et exportez vos diagnostics."), h("div", { class: "card" }, sel, holder));
+}
+
+function viewNew(c) {
+  const file = h("input", { type: "file", accept: ".log,.txt,.json,.jsonl,.xml,.evtx" });
+  const paste = h("textarea", { placeholder: "Ou collez un extrait de journal ici…\nex. 2026-12-18 09:42:11 ERROR service timeout" });
+  const osSel = h("select", {}, h("option", { value: "" }, "Détection automatique"), h("option", { value: "windows" }, "Windows"), h("option", { value: "linux" }, "Linux"));
+  const consent = h("input", { type: "checkbox", id: "ai" });
+  if (!state.user.ai_available) consent.disabled = true;
+  const btn = h("button", { class: "btn", onclick: run }, "Lancer le diagnostic");
+  async function run() {
+    btn.disabled = true;
+    try {
+      let imp;
+      if (file.files[0]) {
+        const fd = new FormData(); fd.append("file", file.files[0]); if (osSel.value) fd.append("os_hint", osSel.value);
+        imp = await api("/log-imports", { method: "POST", body: fd });
+      } else if (paste.value.trim()) {
+        imp = await api("/log-imports", { method: "POST", body: { content: paste.value, source: "paste", os_hint: osSel.value || null } });
+      } else throw new Error("Fournissez un fichier ou collez un extrait.");
+      const rep = await api("/diagnostics", { method: "POST", body: { import_id: imp.import_id, ai_consent: consent.checked } });
+      go("report", rep.id);
+    } catch (e) { flash(c, "err", e.message); btn.disabled = false; }
+  }
+  c.append(h("h2", {}, "Espace de diagnostic / Nouvelle analyse"),
+    h("p", { class: "sub" }, "Formats : journalctl JSON/JSONL, export Windows XML/JSON, journaux texte (syslog, auth.log…). EVTX binaire : exportez d'abord en XML/JSON."),
+    h("div", { class: "card" }, h("div", { class: "drop" }, "Déposer un fichier ou parcourir…", h("br"), file),
+      h("label", {}, "Système"), osSel, h("label", {}, "Extrait de journal"), paste),
+    h("div", { class: "card" }, h("b", {}, "Options de diagnostic"),
+      h("p", { class: "small mut" }, "Masquage des secrets : actif (non désactivable). Aucune commande n'est jamais exécutée par DIGITALIS."),
+      h("label", { style: "display:flex;gap:8px;align-items:flex-start;color:var(--text)" }, consent,
+        h("span", {}, "Autoriser une explication par IA externe (contexte minimal et expurgé).",
+          h("br"), h("span", { class: "mut small" }, state.user.ai_available ? "Désactivé par défaut : sans consentement, rien n'est transmis." : "Service IA non configuré sur ce serveur : mode règles uniquement."))),
+      h("div", { style: "margin-top:14px" }, btn)));
+}
+
+async function viewReport(c) {
+  const r = await api("/diagnostics/" + state.current);
+  c.append(h("div", { class: "row" }, h("button", { class: "btn sec", onclick: () => go("history") }, "← Historique")),
+    h("div", { class: "card sev-" + r.severity },
+      h("div", { class: "mut small" }, "INCIDENT • GRAVITÉ ", badge(r.severity)),
+      h("h2", {}, r.status === "no_match" ? "Aucune signature connue" : r.hypotheses[0].title),
+      h("p", {}, r.summary), h("p", { class: "small mut" }, `${r.events_analyzed} événements • ${r.os_family} • règles ${r.ruleset_version} • ${fmtDate(r.created_at)}`)));
+  if (r.ai_note) c.append(h("div", { class: "msg info" }, r.ai_note + " — diagnostic par règles affiché."));
+  if (r.ai_explanation) c.append(h("div", { class: "card" }, h("b", {}, "Explication IA (à vérifier) "), h("p", {}, r.ai_explanation.summary),
+    h("p", { class: "small mut" }, r.ai_explanation.notice)));
+  r.hypotheses.forEach((hy, i) => c.append(hypothesisCard(hy, i)));
+  c.append(h("div", { class: "card" }, h("b", {}, "Limites"), h("ul", { class: "limits" }, r.limitations.map((l) => h("li", {}, l)))),
+    h("div", { class: "row" }, ["pdf", "csv", "md", "json"].map((f) =>
+      h("button", { class: "btn sec", onclick: () => download(r.id, f) }, "Exporter " + f.toUpperCase()))));
+}
+
+function hypothesisCard(hy, i) {
+  const card = h("div", { class: "card sev-" + hy.severity },
+    h("div", { class: "row" }, h("b", {}, `${i + 1}. ${hy.title}`), badge(hy.severity), hy.kind === "lead_to_verify" ? h("span", { class: "badge b-warning" }, "piste à vérifier") : null),
+    h("p", {}, hy.cause),
+    h("p", { class: "small" }, "Confiance indicative : ", h("b", {}, CONF_FR[hy.confidence]), " — ", hy.confidence_reason, ". ",
+      h("span", { class: "mut" }, "(Évaluation qualitative, non calibrée.)")),
+    h("details", { open: true }, h("summary", {}, `Preuves (${hy.evidence.length})`),
+      h("table", {}, h("thead", {}, h("tr", {}, ["Horodatage", "Source", "Code", "Message", "event_id"].map((t) => h("th", {}, t)))),
+        h("tbody", {}, hy.evidence.map((e) => h("tr", {}, h("td", {}, fmtDate(e.timestamp_utc)), h("td", {}, e.provider || "?"), h("td", {}, e.event_code || "—"),
+          h("td", {}, e.message_redacted.slice(0, 240)), h("td", {}, h("code", {}, e.event_id.slice(0, 8)))))))),
+    hy.context.length ? h("details", {}, h("summary", {}, `Événements proches avant (corrélation temporelle, pas une preuve de causalité) — ${hy.context.length}`),
+      h("table", {}, h("tbody", {}, hy.context.map((e) => h("tr", {}, h("td", {}, fmtDate(e.timestamp_utc)), h("td", {}, e.provider || "?"), h("td", {}, e.message_redacted.slice(0, 200))))))) : null,
+    hy.checks.length ? h("details", {}, h("summary", {}, "Étapes de vérification (non destructives)"), h("ul", {}, hy.checks.map((x) => h("li", {}, x)))) : null);
+  hy.remediations.forEach((rem) => card.append(remediationBlock(rem)));
+  return card;
+}
+
+function remediationBlock(rem) {
+  const box = h("div", { class: "card", style: "background:var(--panel2)" });
+  const draw = () => {
+    box.replaceChildren(h("div", { class: "row" }, h("b", {}, "Résolution guidée : " + rem.title), badge(rem.risk, "risque " + rem.risk),
+      rem.admin ? h("span", { class: "badge b-medium" }, "droits admin requis") : null),
+      h("ol", {}, rem.steps.map((s) => h("li", {}, s))), h("pre", {}, rem.command),
+      h("p", { class: "small mut" }, "Retour arrière : " + rem.rollback),
+      h("p", { class: "small mut" }, "DIGITALIS n'exécute pas cette commande : copiez-la et lancez-la vous-même, puis ré-importez les journaux."),
+      rem.decision ? h("p", {}, "Décision enregistrée : ", h("b", {}, rem.decision === "accept" ? "acceptée" : "refusée"))
+        : h("div", { class: "row" },
+          h("button", { class: "btn warn", onclick: () => decide("accept") }, "Valider cette action"),
+          h("button", { class: "btn danger", onclick: () => decide("refuse") }, "Refuser")));
+  };
+  async function decide(decision) {
+    let confirm_risk = false;
+    if (decision === "accept" && rem.risk === "medium") {
+      confirm_risk = window.confirm("Action à risque moyen.\n\nCommande : " + rem.command + "\nRetour arrière : " + rem.rollback + "\n\nConfirmer la validation ?");
+      if (!confirm_risk) return;
+    }
+    try {
+      await api(`/remediations/${rem.remediation_id}/approval`, { method: "POST", body: { decision, confirm_risk } });
+      rem.decision = decision; draw();
+    } catch (e) { flash(box, "err", e.message); }
+  }
+  draw();
+  return box;
+}
+
+async function download(id, fmt) {
+  const res = await api(`/reports/${id}/export?format=${fmt}`, { raw: true });
+  if (!res.ok) return alert("Export impossible (" + res.status + ").");
+  const url = URL.createObjectURL(await res.blob());
+  const a = h("a", { href: url, download: `digitalis-${id.slice(0, 8)}.${fmt}` });
+  document.body.append(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+}
+
+async function viewLibrary(c) {
+  const lib = await api("/rules");
+  c.append(h("h2", {}, "Bibliothèque de signatures"), h("p", { class: "sub" }, `Jeu de règles ${lib.ruleset_version} — ${lib.rules.length} signatures versionnées`),
+    h("div", { class: "card" }, h("table", {}, h("thead", {}, h("tr", {}, ["Code", "Signature", "OS", "Gravité"].map((t) => h("th", {}, t)))),
+      h("tbody", {}, lib.rules.map((r) => h("tr", {}, h("td", {}, h("code", {}, r.code)), h("td", {}, r.title, h("div", { class: "small mut" }, r.cause)),
+        h("td", {}, r.os.join(", ")), h("td", {}, badge(r.severity))))))));
+}
+
+async function viewCollectors(c) {
+  const list = await api("/collectors");
+  const out = h("div", {});
+  c.append(h("h2", {}, "Systèmes & collecteurs"), h("p", { class: "sub" }, "Le collecteur local lit les journaux en lecture seule avec vos droits, masque les secrets puis envoie après votre accord."),
+    h("div", { class: "card" }, h("b", {}, "Associer un collecteur"),
+      h("p", { class: "small mut" }, "Génère un jeton de paire valable 1 h, limité à l'envoi de journaux."),
+      h("button", { class: "btn", onclick: async () => {
+        const r = await api("/collectors/pair", { method: "POST" });
+        out.replaceChildren(h("pre", {}, `python collector/collector.py collect --source system --limit 200 \\\n  --send ${location.origin} --token ${r.collector_token}`),
+          h("p", { class: "small mut" }, "Ce jeton ne permet ni de lire vos diagnostics ni de les modifier."));
+      } }, "Générer la commande"), out),
+    h("div", { class: "card" }, h("b", {}, "Collecteurs connus"), list.length ?
+      h("table", {}, h("thead", {}, h("tr", {}, ["Hôte", "OS", "Version", "Dernier contact"].map((t) => h("th", {}, t)))),
+        h("tbody", {}, list.map((x) => h("tr", {}, h("td", {}, x.hostname), h("td", {}, x.os_family || "?"), h("td", {}, x.version), h("td", {}, fmtDate(x.last_seen))))))
+      : h("p", { class: "mut" }, "Aucun collecteur associé.")));
+}
+
+render();

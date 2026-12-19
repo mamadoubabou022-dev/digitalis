@@ -1,0 +1,4 @@
+<Events>
+<Event xmlns="http://schemas.microsoft.com/win/2004/08/events/event"><System><Provider Name="Application Error"/><EventID>1000</EventID><Level>2</Level><TimeCreated SystemTime="2026-12-18T09:42:05.1234567Z"/><Computer>WIN11-PC</Computer></System><EventData><Data Name="AppName">app.exe</Data><Data Name="ModuleName">ntdll.dll</Data></EventData></Event>
+<Event xmlns="http://schemas.microsoft.com/win/2004/08/events/event"><System><Provider Name="Service Control Manager"/><EventID>7031</EventID><Level>2</Level><TimeCreated SystemTime="2026-12-18T09:42:30.0000000Z"/><Computer>WIN11-PC</Computer></System><EventData><Data>AppService</Data></EventData></Event>
+</Events>

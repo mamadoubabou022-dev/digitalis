@@ -1,0 +1,10 @@
+{"__REALTIME_TIMESTAMP": "1797586800000000", "PRIORITY": "6", "SYSLOG_IDENTIFIER": "systemd", "_HOSTNAME": "ubuntu-srv", "MESSAGE": "Started Daily apt download activities."}
+{"__REALTIME_TIMESTAMP": "1797586862000000", "PRIORITY": "4", "SYSLOG_IDENTIFIER": "postgresql", "_HOSTNAME": "ubuntu-srv", "MESSAGE": "could not connect to server: Connection refused"}
+{"__REALTIME_TIMESTAMP": "1797586895000000", "PRIORITY": "4", "SYSLOG_IDENTIFIER": "myapp", "_HOSTNAME": "ubuntu-srv", "MESSAGE": "upstream request timeout after 30s"}
+{"__REALTIME_TIMESTAMP": "1797586931000000", "PRIORITY": "3", "SYSLOG_IDENTIFIER": "systemd", "_HOSTNAME": "ubuntu-srv", "MESSAGE": "myapp.service: start operation timed out. Terminating."}
+{"__REALTIME_TIMESTAMP": "1797586933000000", "PRIORITY": "3", "SYSLOG_IDENTIFIER": "systemd", "_HOSTNAME": "ubuntu-srv", "MESSAGE": "myapp.service: Failed with result 'timeout'."}
+{"__REALTIME_TIMESTAMP": "1797586934000000", "PRIORITY": "3", "SYSLOG_IDENTIFIER": "systemd", "_HOSTNAME": "ubuntu-srv", "MESSAGE": "Failed to start My Application Service."}
+{"__REALTIME_TIMESTAMP": "1797587000000000", "PRIORITY": "3", "SYSLOG_IDENTIFIER": "kernel", "_HOSTNAME": "ubuntu-srv", "MESSAGE": "Out of memory: Killed process 4121 (java) total-vm:8123456kB"}
+{"__REALTIME_TIMESTAMP": "1797587060000000", "PRIORITY": "4", "SYSLOG_IDENTIFIER": "systemd-resolved", "_HOSTNAME": "ubuntu-srv", "MESSAGE": "Temporary failure in name resolution"}
+{"__REALTIME_TIMESTAMP": "1797587061000000", "PRIORITY": "4", "SYSLOG_IDENTIFIER": "systemd-resolved", "_HOSTNAME": "ubuntu-srv", "MESSAGE": "Temporary failure in name resolution"}
+{"__REALTIME_TIMESTAMP": "1797587100000000", "PRIORITY": "3", "SYSLOG_IDENTIFIER": "app", "_HOSTNAME": "ubuntu-srv", "MESSAGE": "login failed password=SuperSecret123 for user bob@example.com token=abcdef123456"}
