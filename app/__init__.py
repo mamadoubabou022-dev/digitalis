@@ -51,7 +51,14 @@ def create_app(overrides: dict | None = None, ai_adapter=None) -> Flask:
     @app.get("/health")
     def health():
         return jsonify({"status": "ok"})
-
+    @app.get("/api/demo/sample")
+    def demo_sample():
+        import os
+        path = os.path.join(app.root_path, "..", "samples", "windows_events.json")
+        if not os.path.exists(path):
+            return jsonify({"error": "sample introuvable"}), 404
+        with open(path, "r", encoding="utf-8") as f:
+            return f.read(), 200, {"Content-Type": "application/json"}
     # Erreurs structurées, sans stack trace ni secret.
     @app.errorhandler(413)
     def too_large(_e):
