@@ -45,7 +45,9 @@ def create_app(overrides: dict | None = None, ai_adapter=None) -> Flask:
     @app.get("/")
     def index():
         return send_from_directory(static_folder, "index.html")
-
+    @app.get("/architecture")
+    def architecture():
+            return send_from_directory(static_folder, "architecture.html")
     @app.get("/health")
     def health():
         return jsonify({"status": "ok"})
