@@ -76,6 +76,7 @@ function renderShell(content) {
     ["library", "Bibliothèque"], ["collectors", "Systèmes & collecteurs"]];
   const nav = h("nav", {}, h("h1", {}, "DIGITALIS"), h("small", {}, "SYSTEM DIAGNOSTICS"),
     items.map(([id, label]) => h("button", { class: state.view === id ? "active" : "", onclick: () => go(id) }, label)),
+    h("a", { href: "/architecture", target: "_blank", style: "display:block;margin:8px 0;color:#7dd3fc;text-decoration:underline;font-size:14px;" }, "Architecture"),
     h("div", { class: "who" }, state.user.email, h("br"), "Rôle : " + state.user.role,
       h("br"), h("button", { class: "btn sec small", style: "margin-top:8px;width:auto", onclick: () => { state.token = null; state.user = null; render(); } }, "Déconnexion")));
   root.replaceChildren(h("div", { class: "layout" }, nav, h("main", {}, content)));
