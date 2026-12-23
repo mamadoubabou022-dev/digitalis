@@ -1,4 +1,4 @@
-"""Adaptateur IA optionnel (couche 3) + validation stricte de la sortie (couche 4).
+﻿"""Adaptateur IA optionnel (couche 3) + validation stricte de la sortie (couche 4).
 
 Principes :
  - appelé uniquement si le serveur l'autorise ET l'utilisateur a donné son consentement pour CETTE analyse ;
@@ -77,7 +77,8 @@ class OllamaAdapter:
                 {"role": "user", "content": json.dumps(payload, ensure_ascii=False)}
             ],
             "stream": False,
-            "temperature": 0.2
+            "temperature": 0.2,
+            "options": {"num_predict": 800},
         }).encode("utf-8")
         req = urllib.request.Request(
             f"{self.base_url}/chat/completions",
@@ -177,6 +178,12 @@ def run_ai(adapter: AIAdapter | None, diagnostic: dict, events: list[dict]) -> t
 def default_adapter(kind: str) -> AIAdapter | None:
     if kind == "anthropic":
         return AnthropicAdapter()
+    if kind == "gemini":
+        from app.services.gemini_adapter import GeminiAdapter
+        return GeminiAdapter()
+    if kind == "groq":
+        from app.services.groq_adapter import GroqAdapter
+        return GroqAdapter()
     if kind == "ollama":
         return OllamaAdapter()
     if kind == "mock":

@@ -1,10 +1,12 @@
+import io
 import json
 
 import pytest
 
 from app.security.redaction import MASK, redact
 from app.services import parsers
-from app.services.ai_adapter import MockAdapter, build_payload, run_ai, validate_ai_output
+from app.services.gemini_adapter import GeminiAdapter
+from app.services.ai_adapter import MockAdapter, OllamaAdapter, build_payload, run_ai, validate_ai_output
 from app.services.diagnostic import build_diagnostic
 from app.services.remediation import CATALOG, FORBIDDEN_TOKENS
 from tests.conftest import sample
@@ -187,6 +189,52 @@ def test_ai_failure_falls_back_gracefully():
     d, ev = _diag_and_events()
     expl, err = run_ai(Boom(), d, ev)
     assert expl is None and "indisponible" in err
+
+
+def test_ollama_request_uses_timeout_and_num_predict(monkeypatch):
+    captured = {}
+
+    def fake_urlopen(req, timeout):
+        captured["timeout"] = timeout
+        captured["body"] = json.loads(req.data)
+        return io.BytesIO(b'{"choices":[{"message":{"content":"ok"}}]}')
+
+    monkeypatch.setattr("urllib.request.urlopen", fake_urlopen)
+    adapter = OllamaAdapter(base_url="http://localhost:11434/v1", model="test-model", timeout=13)
+
+    assert adapter.explain({"summary": "test"}) == "ok"
+    assert captured["timeout"] == 13
+    assert captured["body"]["options"] == {"num_predict": 800}
+
+
+def test_gemini_requests_json_and_extracts_response(monkeypatch):
+    captured = {}
+    response_text = '{"summary":"ok","hypotheses":[],"limitations":[],"sources":[]}'
+
+    def fake_urlopen(req, timeout):
+        captured["timeout"] = timeout
+        captured["body"] = json.loads(req.data)
+        return io.BytesIO(json.dumps({
+            "candidates": [{"content": {"parts": [{"text": response_text}]}}]
+        }).encode("utf-8"))
+
+    monkeypatch.setattr("urllib.request.urlopen", fake_urlopen)
+    adapter = GeminiAdapter(api_key="test-key", model="gemini-test", timeout=17)
+
+    assert adapter.explain({"summary": "test"}) == response_text
+    assert captured["timeout"] == 17
+    assert captured["body"]["generationConfig"]["responseMimeType"] == "application/json"
+
+
+def test_gemini_missing_candidate_falls_back_to_rules(monkeypatch):
+    monkeypatch.setattr("urllib.request.urlopen", lambda req, timeout: io.BytesIO(b'{"candidates":[]}'))
+    adapter = GeminiAdapter(api_key="test-key")
+    diagnostic, events = _diag_and_events()
+
+    explanation, note = run_ai(adapter, diagnostic, events)
+
+    assert explanation is None
+    assert note is not None and "indisponible" in note
 
 
 def test_prompt_injection_in_log_stays_data():

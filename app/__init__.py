@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import logging
-import os
 
 import click
 from flask import Flask, jsonify, send_from_directory
@@ -15,6 +14,9 @@ from app.services.ai_adapter import default_adapter
 
 def create_app(overrides: dict | None = None, ai_adapter=None) -> Flask:
     app = Flask(__name__, static_folder="static", static_url_path="/static")
+    static_folder = app.static_folder
+    if static_folder is None:
+        raise RuntimeError("Le dossier des fichiers statiques doit être configuré.")
     app.config.from_object(Config)
     if overrides:
         app.config.update(overrides)
@@ -35,37 +37,40 @@ def create_app(overrides: dict | None = None, ai_adapter=None) -> Flask:
         resp.headers["X-Content-Type-Options"] = "nosniff"
         resp.headers["X-Frame-Options"] = "DENY"
         resp.headers["Referrer-Policy"] = "no-referrer"
-        resp.headers["Content-Security-Policy"] = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; frame-ancestors 'none'"
+        resp.headers["Content-Security-Policy"] = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self';connect-src 'self';object-src 'none'; base-uri 'self'; frame-ancestors 'none'"
         if resp.mimetype == "application/json":
             resp.headers["Cache-Control"] = "no-store"
         return resp
 
     @app.get("/")
     def index():
-        return send_from_directory(app.static_folder, "index.html")
+        return send_from_directory(static_folder, "index.html")
 
-    @app.get("/healthz")
-    def healthz():
+    @app.get("/health")
+    def health():
         return jsonify({"status": "ok"})
 
     # Erreurs structurées, sans stack trace ni secret.
     @app.errorhandler(413)
     def too_large(_e):
+        del _e
         return jsonify({"error": {"code": "too_large", "message": "Fichier trop volumineux."}}), 413
 
     @app.errorhandler(404)
     def not_found(_e):
+        del _e
         return jsonify({"error": {"code": "not_found", "message": "Ressource introuvable."}}), 404
 
     @app.errorhandler(405)
     def bad_method(_e):
+        del _e
         return jsonify({"error": {"code": "method_not_allowed", "message": "Méthode non autorisée."}}), 405
 
     @app.errorhandler(Exception)
     def unhandled(e):
         from werkzeug.exceptions import HTTPException
         if isinstance(e, HTTPException):
-            return jsonify({"error": {"code": e.name.lower().replace(" ", "_"), "message": e.description}}), e.code
+            return jsonify({"error": {"code": e.name.lower().replace(" ", "_"), "message": e.description}}), e.code or 500
         app.logger.exception("Erreur interne")
         return jsonify({"error": {"code": "internal_error", "message": "Erreur interne."}}), 500
 

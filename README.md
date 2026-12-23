@@ -7,7 +7,7 @@ règles + corrélation → (IA optionnelle validée) → rapport avec preuves �
 ```bash
 pip install -r requirements.txt
 export DIGITALIS_SECRET_KEY="$(python3 -c 'import secrets;print(secrets.token_urlsafe(48))')"   # obligatoire hors dev
-export DIGITALIS_AI_PROVIDER=none      # none | mock (démo hors ligne) | anthropic (ANTHROPIC_API_KEY requise)
+export DIGITALIS_AI_PROVIDER=none      # none | mock | anthropic | gemini | groq | ollama
 python run.py                          # http://127.0.0.1:5000
 flask --app run create-user admin@example.org --role admin   # premier administrateur (les inscriptions créent des « beginner »)
 pytest -q                              # 74 tests

@@ -12,7 +12,7 @@ class Config:
     ACCESS_TOKEN_TTL = 8 * 3600
     COLLECTOR_TOKEN_TTL = 3600
     RETENTION_DAYS = int(os.environ.get("DIGITALIS_RETENTION_DAYS", 30))
-    # IA : "none" (défaut), "mock" (démo hors ligne) ou "anthropic" (nécessite ANTHROPIC_API_KEY)
+    # IA : "none" (défaut), "mock", "anthropic", "gemini", "groq" ou "ollama"
     AI_PROVIDER = os.environ.get("DIGITALIS_AI_PROVIDER", "none")
     ALLOW_REGISTRATION = os.environ.get("DIGITALIS_ALLOW_REGISTRATION", "1") == "1"
     TESTING = False
