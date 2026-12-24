@@ -12,19 +12,19 @@ from app.security.auth import hash_password
 from app.services.ai_adapter import default_adapter
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
+limiter = Limiter(
+    key_func=get_remote_address,
+    storage_uri="memory://",
+    strategy="fixed-window",
+)
 def create_app(overrides: dict | None = None, ai_adapter=None) -> Flask:
     app = Flask(__name__, static_folder="static", static_url_path="/static")
     static_folder = app.static_folder
     if static_folder is None:
         raise RuntimeError("Le dossier des fichiers statiques doit être configuré.")
     app.config.from_object(Config)
-    limiter = Limiter(
-        get_remote_address,
-        app=app,
-        default_limits=["200 per hour"],
-        storage_uri="memory://",
-        strategy="fixed-window",
-    )
+    app.config["RATELIMIT_DEFAULT"] = "200 per hour"
+    limiter.init_app(app)
     app.extensions["limiter"] = limiter
     if overrides:
         app.config.update(overrides)
@@ -33,11 +33,6 @@ def create_app(overrides: dict | None = None, ai_adapter=None) -> Flask:
             "DIGITALIS_SECRET_KEY non défini : clé éphémère (les sessions seront invalidées au redémarrage).")
     app.extensions["digitalis_ai"] = ai_adapter if ai_adapter is not None else default_adapter(app.config["AI_PROVIDER"])
     app.teardown_appcontext(close_db)
-    limiter = Limiter(
-        app,
-        key_func=get_remote_address,
-        storage_uri=app.config.get("RATE_LIMIT_STORAGE_URI")
-    )
 
     from app.api.routes import bp
     app.register_blueprint(bp)
