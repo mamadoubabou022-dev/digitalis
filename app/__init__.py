@@ -10,14 +10,22 @@ from app.config import Config
 from app.db import close_db, get_db, init_db, new_id, now
 from app.security.auth import hash_password
 from app.services.ai_adapter import default_adapter
-
-
+from flask_limiter import Limiter
+from flask_limiter.util import get_remote_address
 def create_app(overrides: dict | None = None, ai_adapter=None) -> Flask:
     app = Flask(__name__, static_folder="static", static_url_path="/static")
     static_folder = app.static_folder
     if static_folder is None:
         raise RuntimeError("Le dossier des fichiers statiques doit être configuré.")
     app.config.from_object(Config)
+    limiter = Limiter(
+        get_remote_address,
+        app=app,
+        default_limits=["200 per hour"],
+        storage_uri="memory://",
+        strategy="fixed-window",
+    )
+    app.extensions["limiter"] = limiter
     if overrides:
         app.config.update(overrides)
     if app.config.get("SECRET_KEY_IS_EPHEMERAL") and not app.config.get("TESTING"):
@@ -25,6 +33,11 @@ def create_app(overrides: dict | None = None, ai_adapter=None) -> Flask:
             "DIGITALIS_SECRET_KEY non défini : clé éphémère (les sessions seront invalidées au redémarrage).")
     app.extensions["digitalis_ai"] = ai_adapter if ai_adapter is not None else default_adapter(app.config["AI_PROVIDER"])
     app.teardown_appcontext(close_db)
+    limiter = Limiter(
+        app,
+        key_func=get_remote_address,
+        storage_uri=app.config.get("RATE_LIMIT_STORAGE_URI")
+    )
 
     from app.api.routes import bp
     app.register_blueprint(bp)
@@ -77,6 +90,16 @@ def create_app(overrides: dict | None = None, ai_adapter=None) -> Flask:
     def bad_method(_e):
         del _e
         return jsonify({"error": {"code": "method_not_allowed", "message": "Méthode non autorisée."}}), 405
+
+    @app.errorhandler(429)
+    def ratelimit_handler(e):
+        return jsonify({
+            "error": {
+                "code": "rate_limit_exceeded",
+                "message": f"Trop de requêtes : {e.description}"
+            }
+        }), 429
+
 
     @app.errorhandler(Exception)
     def unhandled(e):
