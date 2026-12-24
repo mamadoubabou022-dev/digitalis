@@ -176,11 +176,11 @@ def create_diagnostic():
     @bp.get("/jobs/<job_id>")
     @require_auth()
     def get_job_status(job_id):
-     from app.services.jobs import get_job
-    job = get_job(job_id, g.user["id"])
-    if not job:
-        return error(404, "not_found", "Job introuvable.")
-    return jsonify(job)
+        from app.services.jobs import get_job
+        job = get_job(job_id, g.user["id"])
+        if not job:
+            return error(404, "not_found", "Job introuvable.")
+        return jsonify(job)
 def _load_report(diag_id: str) -> dict | None:
     db = get_db()
     row = db.execute("SELECT * FROM diagnostics WHERE id = ? AND owner_id = ?", (diag_id, g.user["id"])).fetchone()
