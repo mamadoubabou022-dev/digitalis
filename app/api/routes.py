@@ -5,6 +5,7 @@ import hashlib
 import json
 import re
 import sqlite3
+import threading
 from datetime import datetime, timedelta, timezone
 
 from flask import Blueprint, Response, current_app, g, jsonify, request
@@ -164,37 +165,14 @@ def create_diagnostic():
                         (g.user["id"], (datetime.now(timezone.utc) - timedelta(hours=1)).isoformat())).fetchone()["c"]
     if recent >= DIAG_QUOTA_PER_HOUR:
         return error(429, "quota_exceeded", "Quota horaire d'analyses atteint.")
-    events = _events_of(imp["id"])
-    diag = build_diagnostic(events, os_family=imp["os_family"])
-
-    ai_requested = d.get("ai_consent") is True
-    ai_used, ai_note = False, None
-    if ai_requested:
-        adapter = current_app.extensions["digitalis_ai"]
-        explanation, ai_note = run_ai(adapter, diag, events)
-        if explanation:
-            diag["ai_explanation"], ai_used = explanation, True
-        audit(g.user["id"], "ai_call", imp["id"], {"provider": getattr(adapter, "name", None), "ok": ai_used,
-                                                   "events_sent": len({i for h in diag["hypotheses"] for i in h["evidence_event_ids"] + h["context_event_ids"]})})
-    diag["ai_note"] = ai_note if ai_requested and not ai_used else None
-    diag["ai_consent"] = ai_requested
-
-    diag_id = new_id()
-    created = now()
-    diag.update({"import_id": imp["id"], "created_at": created})
-    # 1) la ligne parente d'abord (clé étrangère), 2) les remédiations, 3) mise à jour du rapport avec leurs identifiants
-    db.execute("INSERT INTO diagnostics(id,import_id,owner_id,severity,summary,status,report,ai_used,created_at) VALUES (?,?,?,?,?,?,?,?,?)",
-               (diag_id, imp["id"], g.user["id"], diag["severity"], diag["summary"], diag["status"], "{}", int(ai_used), created))
-    for h in diag["hypotheses"]:
-        for r in h["remediations"]:
-            rid = new_id()
-            db.execute("INSERT INTO remediations(id,diagnostic_id,catalog_id,risk,data) VALUES (?,?,?,?,?)",
-                       (rid, diag_id, r["id"], r["risk"], json.dumps(r, ensure_ascii=False)))
-            r["remediation_id"] = rid
-    db.execute("UPDATE diagnostics SET report = ? WHERE id = ?", (json.dumps(diag, ensure_ascii=False), diag_id))
-    audit(g.user["id"], "diagnostic", diag_id, {"status": diag["status"], "ai_used": ai_used})
-    db.commit()
-    return jsonify(_load_report(diag_id)), 201
+    from app.services.jobs import create_job, run_diagnostic_job
+    job_id = create_job(g.user["id"])
+    threading.Thread(
+    target=run_diagnostic_job,
+    args=(job_id, imp["id"], bool(d.get("ai_consent")), current_app._get_current_object()),
+    daemon=True,
+).start()
+    return jsonify({"job_id": job_id, "status": "pending"}), 202
 
 
 def _load_report(diag_id: str) -> dict | None:
