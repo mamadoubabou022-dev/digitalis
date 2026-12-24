@@ -173,9 +173,9 @@ def create_diagnostic():
     daemon=True,
 ).start()
     return jsonify({"job_id": job_id, "status": "pending"}), 202
-    @bp.get("/jobs/<job_id>")
-    @require_auth()
-    def get_job_status(job_id):
+@bp.get("/jobs/<job_id>")
+@require_auth()
+def get_job_status(job_id):
         from app.services.jobs import get_job
         job = get_job(job_id, g.user["id"])
         if not job:
