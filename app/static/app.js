@@ -144,9 +144,26 @@ function viewNew(c) {
       } else if (paste.value.trim()) {
         imp = await api("/log-imports", { method: "POST", body: { content: paste.value, source: "paste", os_hint: osSel.value || null } });
       } else throw new Error("Fournissez un fichier ou collez un extrait.");
-      const rep = await api("/diagnostics", { method: "POST", body: { import_id: imp.import_id, ai_consent: consent.checked } });
-      go("report", rep.id);
-    } catch (e) { flash(c, "err", e.message); btn.disabled = false; }
+      const job = await api("/diagnostics", {
+  method: "POST",
+  body: { import_id: imp.import_id, ai_consent: consent.checked }
+});
+
+let status = "pending";
+let resultId = null;
+while (status === "pending" || status === "running") {
+  await new Promise(r => setTimeout(r, 2000));
+  const jobStatus = await api(`/jobs/${job.job_id}`);
+  status = jobStatus.status;
+  resultId = jobStatus.result_id;
+}
+
+if (status === "done") {
+  go("report", resultId);
+} else {
+  throw new Error("Échec du diagnostic");
+}
+  throw new Error("Échec du diagnostic");    } catch (e) { flash(c, "err", e.message); btn.disabled = false; }
   }
   c.append(h("h2", {}, "Espace de diagnostic / Nouvelle analyse"),
     h("p", { class: "sub" }, "Formats : journalctl JSON/JSONL, export Windows XML/JSON, journaux texte (syslog, auth.log…). EVTX binaire : exportez d'abord en XML/JSON."),
@@ -222,9 +239,9 @@ function remediationBlock(rem) {
 }
 
 async function download(id, fmt) {
-  const res = await api(`/reports/${id}/export?format=${fmt}`, { raw: true });
-  if (!res.ok) return alert("Export impossible (" + res.status + ").");
-  const url = URL.createObjectURL(await res.blob());
+  const rep = await api(`/reports/${id}/export?format=${fmt}`, { raw: true });
+  if (!rep.ok) return alert("Export impossible (" + rep.status + ").");
+  const url = URL.createObjectURL(await rep.blob());
   const a = h("a", { href: url, download: `digitalis-${id.slice(0, 8)}.${fmt}` });
   document.body.append(a); a.click(); a.remove(); URL.revokeObjectURL(url);
 }
