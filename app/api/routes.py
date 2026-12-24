@@ -169,12 +169,18 @@ def create_diagnostic():
     job_id = create_job(g.user["id"])
     threading.Thread(
     target=run_diagnostic_job,
-    args=(job_id, imp["id"], bool(d.get("ai_consent")), current_app._get_current_object()),
+    args=(job_id, imp["id"], bool(d.get("ai_consent")), current_app._get_current_object()),# type: ignore
     daemon=True,
 ).start()
     return jsonify({"job_id": job_id, "status": "pending"}), 202
-
-
+    @bp.get("/jobs/<job_id>")
+    @require_auth()
+    def get_job_status(job_id):
+     from app.services.jobs import get_job
+    job = get_job(job_id, g.user["id"])
+    if not job:
+        return error(404, "not_found", "Job introuvable.")
+    return jsonify(job)
 def _load_report(diag_id: str) -> dict | None:
     db = get_db()
     row = db.execute("SELECT * FROM diagnostics WHERE id = ? AND owner_id = ?", (diag_id, g.user["id"])).fetchone()
