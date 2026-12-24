@@ -1,6 +1,6 @@
 """API REST DIGITALIS. Chaque endpoint vérifie l'utilisateur ET l'appartenance de la ressource côté serveur."""
 from __future__ import annotations
-
+from app import limiter
 import hashlib
 import json
 import re
@@ -27,6 +27,7 @@ DIAG_QUOTA_PER_HOUR = 30
 
 # ----------------------------------------------------------------------------- auth
 @bp.post("/auth/register")
+@limiter.limit("5 per minute")
 def register():
     if not current_app.config["ALLOW_REGISTRATION"]:
         return error(403, "registration_disabled", "Inscription désactivée.")
@@ -48,6 +49,7 @@ def register():
 
 
 @bp.post("/auth/login")
+@limiter.limit("10 per minute")
 def login():
     d = request.get_json(silent=True) or {}
     email, pw = str(d.get("email", "")).strip().lower(), str(d.get("password", ""))
@@ -84,6 +86,7 @@ def _decode(raw: bytes) -> str:
 
 
 @bp.post("/log-imports")
+@limiter.limit("30 per hour")
 @require_auth(scopes=(SCOPE_USER, SCOPE_COLLECTOR))
 def create_import():
     filename = None
@@ -149,6 +152,7 @@ def _events_of(import_id: str) -> list[dict]:
 
 # ----------------------------------------------------------------------------- diagnostics
 @bp.post("/diagnostics")
+@limiter.limit("30 per hour")
 @require_auth()
 def create_diagnostic():
     d = request.get_json(silent=True) or {}
