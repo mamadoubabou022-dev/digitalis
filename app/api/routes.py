@@ -284,6 +284,29 @@ def get_diagnostic(diag_id):
     return jsonify(rep) if rep else error(404, "not_found", "Diagnostic introuvable.")
 
 
+@bp.post("/diagnostics/<diag_id>/ask")
+@limiter.limit("10 per minute;40 per hour")
+@require_auth()
+def ask_about_report(diag_id):
+    d = request.get_json(silent=True) or {}
+    question = str(d.get("question") or "").strip()
+    if not question or len(question) > 300:
+        return error(400, "invalid_question", "Écrivez une question de 300 caractères au maximum.")
+    if d.get("ai_consent") is not True:
+        return error(400, "consent_required", "Cochez la case pour autoriser l'envoi à l'IA.")
+    rep = _load_report(diag_id)
+    if rep is None:
+        return error(404, "not_found", "Diagnostic introuvable.")
+    row = get_db().execute("SELECT import_id FROM diagnostics WHERE id = ?", (diag_id,)).fetchone()
+    from app.services.ai_adapter import ask_ai
+    answer = ask_ai(current_app.extensions.get("digitalis_ai"), rep, _events_of(row["import_id"]), question)
+    if answer is None:
+        return error(503, "ai_unavailable", "L'IA ne répond pas pour le moment. Réessayez dans un instant.")
+    audit(g.user["id"], "ask_ai", diag_id)
+    get_db().commit()
+    return jsonify({"answer": answer})
+
+
 @bp.get("/diagnostics/<diag_id>/evidence")
 @require_auth()
 def get_evidence(diag_id):

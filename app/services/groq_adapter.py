@@ -45,3 +45,19 @@ class GroqAdapter:
             data = json.loads(resp.read().decode("utf-8"))
 
         return data["choices"][0]["message"]["content"]
+
+    def chat(self, system: str, user: str) -> str:
+        if not self.api_key:
+            raise RuntimeError("GROQ_API_KEY manquante")
+        body = json.dumps({
+            "model": self.model,
+            "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
+            "temperature": 0.2,
+            "max_tokens": 1500,
+            "reasoning_effort": "low",
+        }).encode("utf-8")
+        req = urllib.request.Request(
+            "https://api.groq.com/openai/v1/chat/completions", data=body, method="POST",
+            headers={"Content-Type": "application/json", "Authorization": f"Bearer {self.api_key}", "User-Agent": "Mozilla/5.0"})
+        with urllib.request.urlopen(req, timeout=25) as resp:  # noqa: S310 (URL fixe en https)
+            return json.loads(resp.read().decode("utf-8"))["choices"][0]["message"]["content"]

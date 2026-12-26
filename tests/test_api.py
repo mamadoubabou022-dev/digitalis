@@ -282,3 +282,9 @@ def test_pages_publiques_et_referencement():
     client = create_app({"TESTING": True, "DATABASE": ":memory:"}).test_client()
     for path in ("/mentions-legales", "/confidentialite", "/robots.txt", "/sitemap.xml", "/static/favicon.svg"):
         assert client.get(path).status_code == 200, path
+
+
+def test_question_a_l_ia_exige_un_compte():
+    from app import create_app
+    client = create_app({"TESTING": True, "DATABASE": ":memory:"}).test_client()
+    assert client.post("/api/diagnostics/x/ask", json={"question": "Est-ce grave ?", "ai_consent": True}).status_code == 401

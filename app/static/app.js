@@ -64,6 +64,7 @@ function renderAuth() {
       onclick: () => { pw.type = pw.type === "password" ? "text" : "password"; } }, "👁");
     box.replaceChildren(
       h("h1", { class: "auth-brand" }, h("span", { class: "gold" }, "DIGI"), h("span", { class: "blue" }, "TALIS")),
+      h("p", { class: "auth-tag" }, "Votre PC, expliqué simplement."),
       h("form", { class: "auth-card", onsubmit: submit },
         h("h2", {}, login ? "Connexion" : "Créer un compte"),
         h("label", { class: "auth-label", for: "email" }, "Adresse e-mail"),
@@ -108,9 +109,9 @@ function renderAuth() {
 function renderShell(content) {
   const items = [["overview", "Vue générale"], ["new", "Nouvelle analyse"], ["history", "Historique"],
     ["library", "Bibliothèque"], ["collectors", "Systèmes & collecteurs"]];
-  const nav = h("nav", {}, h("h1", {}, "DIGITALIS"), h("small", {}, "SYSTEM DIAGNOSTICS"),
+  const nav = h("nav", {}, h("h1", {}, h("span", { class: "gold" }, "DIGI"), h("span", { class: "blue" }, "TALIS")), h("small", {}, "Diagnostic de PC"),
     items.map(([id, label]) => h("button", { class: state.view === id ? "active" : "", onclick: () => go(id) }, label)),
-    h("a", { href: "/architecture", target: "_blank", style: "display:block;margin:8px 0;color:#7dd3fc;text-decoration:underline;font-size:14px;" }, "Architecture"),
+    h("a", { href: "/architecture", target: "_blank", class: "nav-link" }, "Architecture"),
     h("div", { class: "who" }, state.user.email, h("br"), "Rôle : " + state.user.role,
       h("br"), h("button", { class: "btn sec small", style: "margin-top:8px;width:auto", onclick: () => { state.token = null; state.user = null; render(); } }, "Déconnexion")));
   root.replaceChildren(h("div", { class: "layout" }, nav, h("main", {}, content)));
@@ -348,7 +349,9 @@ async function viewReport(c) {
       h("div", { class: "mut small" }, "INCIDENT • GRAVITÉ ", badge(r.severity)),
       h("h2", {}, r.status === "no_match" ? "Aucune signature connue" : r.hypotheses[0].title),
       h("p", {}, r.summary), h("p", { class: "small mut" }, `${r.events_analyzed} événements • ${r.os_family} • règles ${r.ruleset_version} • ${fmtDate(r.created_at)}`)));
-  c.append(healthCard(r), plainCard(r), timelineCard(r));
+  c.append(healthCard(r), plainCard(r));
+  if (state.user.ai_available) c.append(askCard(r));
+  c.append(timelineCard(r));
   if (r.ai_note) c.append(h("div", { class: "msg info" }, r.ai_note + " — diagnostic par règles affiché."));
   if (r.ai_explanation) c.append(h("div", { class: "card" }, h("b", {}, "Explication IA (à vérifier) "), h("p", {}, r.ai_explanation.summary),
     h("p", { class: "small mut" }, r.ai_explanation.notice)));
@@ -356,6 +359,33 @@ async function viewReport(c) {
   c.append(h("div", { class: "card" }, h("b", {}, "Limites"), h("ul", { class: "limits" }, r.limitations.map((l) => h("li", {}, l)))),
     h("div", { class: "row" }, ["pdf", "csv", "md", "json"].map((f) =>
       h("button", { class: "btn sec", onclick: () => download(r.id, f) }, "Exporter " + f.toUpperCase()))));
+}
+
+function askCard(r) {
+  const input = h("input", { type: "text", maxlength: "300", placeholder: "Ex. : est-ce grave ?", "aria-label": "Votre question" });
+  const consent = h("input", { type: "checkbox" });
+  const out = h("div", { "aria-live": "polite" });
+  const send = h("button", { type: "submit", class: "btn" }, "Demander");
+  const submit = async (ev) => {
+    if (ev) ev.preventDefault();
+    const question = input.value.trim();
+    if (!question) return flash(out, "err", "Écrivez votre question.");
+    if (!consent.checked) return flash(out, "err", "Cochez la case pour autoriser l'envoi à l'IA.");
+    send.disabled = true; send.textContent = "L'IA réfléchit…";
+    try {
+      const res = await api(`/diagnostics/${r.id}/ask`, { method: "POST", body: { question, ai_consent: true } });
+      out.prepend(h("div", { class: "qa" }, h("b", {}, question), h("p", {}, res.answer)));
+      out.querySelectorAll(".msg").forEach((n) => n.remove());
+      input.value = "";
+    } catch (e) { flash(out, "err", e.message); }
+    send.disabled = false; send.textContent = "Demander";
+  };
+  return h("div", { class: "card ask" }, h("b", {}, "Posez une question à l'IA"),
+    h("div", { class: "row chips" }, ["Est-ce grave ?", "Que faire en premier ?", "Mes fichiers sont-ils en danger ?"].map((q) =>
+      h("button", { type: "button", class: "btn sec", onclick: () => { input.value = q; submit(); } }, q))),
+    h("form", { class: "ask-form", onsubmit: submit }, input, send),
+    h("label", { class: "ask-consent" }, consent, "J'autorise l'envoi de ma question et d'extraits masqués des journaux à l'IA."),
+    out, h("p", { class: "small mut" }, "Réponse générée par IA : à vérifier."));
 }
 
 function hypothesisCard(hy, i) {

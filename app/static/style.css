@@ -80,3 +80,47 @@ radial-gradient(circle at 25% 92%,#8a6d3b 0 2px,transparent 3px),radial-gradient
 .legal-links a{display:inline-block;padding:8px 4px;color:#c4c4d6}
 .legal{max-width:680px;margin:0 auto;padding:32px 16px}
 :focus-visible{outline:2px solid #62cde8;outline-offset:2px}
+
+/* ---------------------------------------------------------- habillage noir, or et bleu */
+:root{--bg:#08080c;--panel:#111118;--panel2:#191924;--line:#262638;--text:#f1f1f7;--mut:#a3a3b8;--cyan:#62cde8;--gold:#ecd08f;--grad:linear-gradient(90deg,#caa255,#ecd294)}
+body{background:radial-gradient(900px 500px at 85% -10%,rgba(98,205,232,.10),transparent 70%),radial-gradient(800px 500px at -10% 110%,rgba(202,162,85,.12),transparent 70%),var(--bg);background-attachment:fixed;min-height:100vh}
+.auth-page{background:none}
+.auth-brand{font-size:46px;margin-bottom:4px;text-shadow:0 0 32px rgba(98,205,232,.25)}
+.auth-tag{color:var(--mut);margin:0 0 22px}
+.auth-card{background:linear-gradient(180deg,#15151f,#0f0f16);border-color:#2c2c42;box-shadow:0 24px 60px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.05)}
+.auth-card input.auth-input:focus,input:focus,textarea:focus,select:focus{border-color:var(--gold);outline:none;box-shadow:0 0 0 3px rgba(236,208,143,.18)}
+.auth-btn,.demo-btn,button.btn{transition:transform .15s,filter .15s,border-color .15s}
+.auth-btn:hover,.demo-btn:hover,button.btn:hover{transform:translateY(-1px);filter:brightness(1.08)}
+.demo-btn:hover{border-color:var(--cyan)}
+.layout{grid-template-columns:240px 1fr}
+nav{background:rgba(14,14,20,.85);padding:22px 14px}
+nav h1{font-size:24px;letter-spacing:1px}
+nav small{color:var(--mut);font-size:12px;margin-bottom:24px}
+nav button{padding:11px 14px;border-radius:12px;color:var(--mut)}
+nav button:hover{background:var(--panel2);color:var(--text)}
+nav button.active{border-color:rgba(236,208,143,.45);background:rgba(236,208,143,.10);color:var(--gold)}
+.nav-link{display:block;margin:6px 14px;font-size:14px}
+main{width:100%;margin:0 auto;padding:32px}
+main.auth-page{padding:24px 16px}
+h2{font-size:26px;letter-spacing:.2px}
+.card{border-radius:18px;padding:20px;margin-bottom:16px;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+.stat b{font-size:36px;color:var(--gold)}
+button.btn{background:var(--grad);color:#111;border-radius:12px;padding:11px 20px}
+button.btn.sec{background:var(--panel2);color:var(--text)}
+button.btn.warn{background:var(--amber);color:#2b2200}
+button.btn.danger{background:none;color:var(--rose)}
+input[type=text],input[type=email],input[type=password],select,textarea{background:#0b0b12;border-radius:12px;padding:11px}
+.drop{border-radius:14px}
+pre{background:#0a0a10;border-radius:10px}
+tr.click:hover{background:var(--panel2)}
+@media(max-width:760px){.layout{grid-template-columns:1fr;grid-template-rows:auto 1fr}nav{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:14px}nav h1,nav small,nav .who{width:100%}nav small{margin:0 0 6px}nav button{width:auto;margin:0;border-color:var(--line)}nav .who{margin-top:6px}main{padding:18px 14px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+main,nav{min-width:0}
+main>div>button.btn.sec{margin-bottom:14px}
+@media(max-width:760px){.layout{grid-template-columns:minmax(0,1fr)}}
+.chips{margin:12px 0}
+.ask-form{display:flex;gap:10px;flex-wrap:wrap}
+.ask-form input{flex:1 1 220px;width:auto}
+label.ask-consent{display:flex;gap:8px;align-items:flex-start}
+.qa{border-left:3px solid var(--gold);padding-left:12px;margin-top:14px}
+.qa p{margin:4px 0 0;white-space:pre-wrap}
