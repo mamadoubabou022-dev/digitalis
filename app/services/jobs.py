@@ -83,4 +83,6 @@ def run_diagnostic_job(job_id: str, import_id: str, ai_consent: bool, app):
             update_job(job_id, "done", result_id=diag_id)
 
         except Exception as exc:
+            import logging
+            logging.getLogger("digitalis").exception("JOB ERROR: %s", exc)
             update_job(job_id, "failed", error=str(exc))
