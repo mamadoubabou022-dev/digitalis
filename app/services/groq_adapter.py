@@ -11,7 +11,7 @@ class GroqAdapter:
 
     def __init__(self, api_key=None, model=None, timeout=120):
         self.api_key = api_key or os.environ.get("GROQ_API_KEY", "")
-        self.model = model or os.environ.get("DIGITALIS_AI_MODEL", "llama-3.3-70b-versatile")
+        self.model = model or os.environ.get("DIGITALIS_AI_MODEL", "openai/gpt-oss-120b")
         self.timeout = timeout
 
     def explain(self, payload: dict) -> str:

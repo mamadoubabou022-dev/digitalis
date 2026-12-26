@@ -1,5 +1,6 @@
 import io
 import json
+import time
 
 import pytest
 
@@ -10,11 +11,21 @@ def _import_text(client, auth, text, **extra):
     return client.post("/api/log-imports", headers=auth, json={"content": text, "source": "paste", **extra})
 
 
+def _diagnose(client, auth, import_id, **diag_kw):
+    r = client.post("/api/diagnostics", headers=auth, json={"import_id": import_id, **diag_kw})
+    assert r.status_code == 202, r.get_json()
+    for _ in range(200):
+        job = client.get(f"/api/jobs/{r.get_json()['job_id']}", headers=auth).get_json()
+        if job["status"] in ("done", "failed"):
+            break
+        time.sleep(0.05)
+    assert job["status"] == "done", job
+    return client.get(f"/api/diagnostics/{job['result_id']}", headers=auth).get_json()
+
+
 def _full_run(client, auth, name="linux_journal.jsonl", **diag_kw):
     imp = _import_text(client, auth, sample(name)).get_json()
-    r = client.post("/api/diagnostics", headers=auth, json={"import_id": imp["import_id"], **diag_kw})
-    assert r.status_code == 201, r.get_json()
-    return imp, r.get_json()
+    return imp, _diagnose(client, auth, imp["import_id"], **diag_kw)
 
 
 # ---------------------------------------------------------------- auth
@@ -189,7 +200,7 @@ def test_ac08_exports_consistent_with_report(client, auth):
 
 def test_csv_formula_injection_neutralized(client, auth):
     imp = _import_text(client, auth, "2026-12-18 09:00:00 ERROR =HYPERLINK(\"http://evil\") timeout").get_json()
-    rep = client.post("/api/diagnostics", headers=auth, json={"import_id": imp["import_id"]}).get_json()
+    rep = _diagnose(client, auth, imp["import_id"])
     body = client.get(f"/api/reports/{rep['id']}/export?format=csv", headers=auth).data.decode("utf-8-sig")
     assert ",=HYPERLINK" not in body
 

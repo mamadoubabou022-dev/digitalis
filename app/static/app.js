@@ -43,20 +43,28 @@ function flash(container, kind, text) {
 /* ------------------------------------------------------------------ connexion */
 function renderAuth() {
   let mode = "login";
-  const box = h("div", { class: "auth" });
+  const box = h("div", { class: "auth-page" });
   const draw = () => {
+    const login = mode === "login";
+    const pw = h("input", { type: "password", id: "pw", class: "auth-input", autocomplete: login ? "current-password" : "new-password" });
+    const eye = h("button", { type: "button", class: "eye", "aria-label": "Afficher ou masquer le mot de passe",
+      onclick: () => { pw.type = pw.type === "password" ? "text" : "password"; } }, "👁");
     box.replaceChildren(
-      h("h1", {}, "DIGITALIS"), h("p", { class: "sub" }, "Comprendre l'incident. Vérifier la cause. Résoudre en confiance."),
-      h("div", { class: "card" },
-        h("label", {}, "E-mail"), h("input", { type: "email", id: "email", autocomplete: "username" }),
-        h("label", {}, "Mot de passe" + (mode === "register" ? " (10 caractères min.)" : "")),
-        h("input", { type: "password", id: "pw", autocomplete: mode === "login" ? "current-password" : "new-password" }),
-        h("div", { class: "row", style: "margin-top:14px" },
-          h("button", { class: "btn", onclick: submit }, mode === "login" ? "Se connecter" : "Créer le compte"),
-          h("button", { class: "btn sec", onclick: () => { mode = mode === "login" ? "register" : "login"; draw(); } },
-            mode === "login" ? "Créer un compte" : "J'ai déjà un compte"))));
+      h("h1", { class: "auth-brand" }, h("span", { class: "gold" }, "DIGI"), h("span", { class: "blue" }, "TALIS")),
+      h("form", { class: "auth-card", onsubmit: submit },
+        h("h2", {}, login ? "Content de te revoir" : "Crée ton compte"),
+        h("p", { class: "auth-sub" }, login ? "Connecte-toi pour retrouver Digitalis." : "Rejoins Digitalis en quelques secondes."),
+        h("label", { class: "auth-label", for: "email" }, "Adresse e-mail"),
+        h("input", { type: "email", id: "email", class: "auth-input", placeholder: "toi@exemple.com", autocomplete: "username", required: true }),
+        h("label", { class: "auth-label", for: "pw" }, "Mot de passe" + (login ? "" : " (10 caractères min.)")),
+        h("div", { class: "auth-password" }, pw, eye),
+        h("button", { type: "submit", class: "auth-btn" }, login ? "Se connecter" : "Créer le compte")),
+      h("p", { class: "auth-switch" }, login ? "Pas encore de compte ? " : "Déjà un compte ? ",
+        h("button", { type: "button", onclick: () => { mode = login ? "register" : "login"; draw(); } },
+          login ? "Créer un compte" : "Se connecter")));
   };
-  const submit = async () => {
+  const submit = async (ev) => {
+    ev.preventDefault();
     const email = box.querySelector("#email").value, password = box.querySelector("#pw").value;
     try {
       if (mode === "register") await api("/auth/register", { method: "POST", body: { email, password } });
@@ -64,7 +72,7 @@ function renderAuth() {
       state.token = r.access_token; state.user = r.user;
       state.user.ai_available = (await api("/me")).ai_available;
       state.view = "overview"; render();
-    } catch (e) { flash(box, "err", e.message); }
+    } catch (e) { flash(box.querySelector(".auth-card"), "err", e.message); }
   };
   draw();
   root.replaceChildren(box);
@@ -134,8 +142,16 @@ function viewNew(c) {
   const consent = h("input", { type: "checkbox", id: "ai" });
   if (!state.user.ai_available) consent.disabled = true;
   const btn = h("button", { class: "btn", onclick: run }, "Lancer le diagnostic");
+  const demo = h("button", { class: "btn sec", onclick: async () => {
+    try {
+      const res = await api("/demo/sample", { raw: true });
+      if (!res.ok) throw new Error("Exemple indisponible.");
+      paste.value = await res.text(); osSel.value = "windows"; file.value = "";
+      run();
+    } catch (e) { flash(c, "err", e.message); }
+  } }, "▶ Essayer avec un exemple");
   async function run() {
-    btn.disabled = true;
+    btn.disabled = demo.disabled = true; btn.textContent = "Analyse en cours…";
     try {
       let imp;
       if (file.files[0]) {
@@ -163,7 +179,7 @@ if (status === "done") {
 } else {
   throw new Error("Échec du diagnostic");
 }
-  throw new Error("Échec du diagnostic");    } catch (e) { flash(c, "err", e.message); btn.disabled = false; }
+    } catch (e) { flash(c, "err", e.message); btn.disabled = demo.disabled = false; btn.textContent = "Lancer le diagnostic"; }
   }
   c.append(h("h2", {}, "Espace de diagnostic / Nouvelle analyse"),
     h("p", { class: "sub" }, "Formats : journalctl JSON/JSONL, export Windows XML/JSON, journaux texte (syslog, auth.log…). EVTX binaire : exportez d'abord en XML/JSON."),
@@ -174,7 +190,7 @@ if (status === "done") {
       h("label", { style: "display:flex;gap:8px;align-items:flex-start;color:var(--text)" }, consent,
         h("span", {}, "Autoriser une explication par IA externe (contexte minimal et expurgé).",
           h("br"), h("span", { class: "mut small" }, state.user.ai_available ? "Désactivé par défaut : sans consentement, rien n'est transmis." : "Service IA non configuré sur ce serveur : mode règles uniquement."))),
-      h("div", { style: "margin-top:14px" }, btn)));
+      h("div", { class: "row", style: "margin-top:14px" }, btn, demo)));
 }
 
 async function viewReport(c) {

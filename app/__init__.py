@@ -5,6 +5,7 @@ import logging
 
 import click
 from flask import Flask, jsonify, send_from_directory
+from werkzeug.middleware.proxy_fix import ProxyFix
 
 from app.config import Config
 from app.db import close_db, get_db, init_db, new_id, now
@@ -19,6 +20,8 @@ limiter = Limiter(
 )
 def create_app(overrides: dict | None = None, ai_adapter=None) -> Flask:
     app = Flask(__name__, static_folder="static", static_url_path="/static")
+    # Derrière le proxy de l'hébergeur : limiter par adresse du visiteur, pas par celle du proxy.
+    app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1)  # type: ignore[method-assign]
     static_folder = app.static_folder
     if static_folder is None:
         raise RuntimeError("Le dossier des fichiers statiques doit être configuré.")
@@ -59,6 +62,7 @@ def create_app(overrides: dict | None = None, ai_adapter=None) -> Flask:
     @app.get("/architecture")
     def architecture():
             return send_from_directory(static_folder, "architecture.html")
+    @app.get("/healthz")
     @app.get("/health")
     def health():
         return jsonify({"status": "ok"})

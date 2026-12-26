@@ -3,7 +3,7 @@ import threading
 import uuid
 from datetime import datetime, timezone
 
-from app.db import get_db, new_id
+from app.db import audit, get_db, new_id
 
 
 def _now():
@@ -47,7 +47,7 @@ def run_diagnostic_job(job_id: str, import_id: str, ai_consent: bool, app):
 
             from app.api.routes import _events_of
             from app.services.diagnostic import build_diagnostic
-            from app.services.ai_adapter import run_ai, default_adapter
+            from app.services.ai_adapter import run_ai
 
             db = get_db()
             imp = db.execute("SELECT * FROM log_imports WHERE id = ?", (import_id,)).fetchone()
@@ -58,15 +58,21 @@ def run_diagnostic_job(job_id: str, import_id: str, ai_consent: bool, app):
             events = _events_of(import_id)
             diag = build_diagnostic(events, os_family=imp["os_family"])
 
+            diag["ai_consent"] = ai_consent
             if ai_consent:
-                adapter = default_adapter(app.config.get("AI_PROVIDER", "none"))
-                if adapter:
-                    ai_explanation, ai_note = run_ai(adapter, diag, events)
-                    if ai_explanation:
-                        diag["ai_explanation"] = ai_explanation
-                    diag["ai_note"] = ai_note
+                explanation, note = run_ai(app.extensions.get("digitalis_ai"), diag, events)
+                diag["ai_explanation"] = explanation
+                diag["ai_note"] = note
 
             diag_id = new_id()
+            diag["created_at"] = _now()
+            remediations = []
+            for hyp in diag["hypotheses"]:
+                for rem in hyp["remediations"]:
+                    rem["remediation_id"] = new_id()
+                    remediations.append((rem["remediation_id"], diag_id, rem["id"], rem["risk"],
+                                         json.dumps(rem, ensure_ascii=False)))
+
             db.execute(
                 "INSERT INTO diagnostics (id, import_id, owner_id, severity, summary, report, ai_used, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                 (
@@ -77,13 +83,18 @@ def run_diagnostic_job(job_id: str, import_id: str, ai_consent: bool, app):
                     diag["summary"],
                     json.dumps(diag),
                     1 if ai_consent else 0,
-                    _now(),
+                    diag["created_at"],
                 ),
             )
+            db.executemany(
+                "INSERT INTO remediations (id, diagnostic_id, catalog_id, risk, data) VALUES (?, ?, ?, ?, ?)",
+                remediations,
+            )
+            audit(imp["owner_id"], "diagnostic", diag_id, {"ai_consent": ai_consent})
             db.commit()
             update_job(job_id, "done", result_id=diag_id)
 
         except Exception as exc:
             import logging
             logging.getLogger("digitalis").exception("JOB ERROR: %s", exc)
-            update_job(job_id, "failed", error=str(exc))
+            update_job(job_id, "failed", error="L'analyse a échoué.")

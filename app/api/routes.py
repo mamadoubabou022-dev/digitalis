@@ -174,6 +174,7 @@ def create_diagnostic():
 ).start()
     return jsonify({"job_id": job_id, "status": "pending"}), 202
 @bp.get("/jobs/<job_id>")
+@limiter.limit("120 per minute")
 @require_auth()
 def get_job_status(job_id):
         from app.services.jobs import get_job
