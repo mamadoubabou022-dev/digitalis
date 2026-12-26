@@ -57,21 +57,20 @@ function renderAuth() {
     } catch (e) { flash(demoOut, "err", e.message); }
     demoBtn.disabled = false;
   } }, "▶ Voir une démonstration sans compte");
+  const point = (icon, text) => h("li", {}, h("span", { "aria-hidden": "true" }, icon), text);
   const hero = h("div", { class: "hero" },
-    h("p", { class: "tagline" }, "Votre PC a un problème ? Digitalis lit ses journaux et vous l'explique."),
-    h("ul", { class: "points" },
-      h("li", {}, h("b", {}, "Des preuves"), " pour chaque conclusion"),
-      h("li", {}, h("b", {}, "Vos secrets masqués"), " avant l'analyse"),
-      h("li", {}, h("b", {}, "Aucune commande"), " exécutée sans vous")),
+    h("h1", { class: "auth-brand" }, h("span", { class: "gold" }, "DIGI"), h("span", { class: "blue" }, "TALIS")),
+    h("p", { class: "tagline" }, "Votre PC a un problème ? Digitalis vous l'explique."),
+    h("ul", { class: "points" }, point("🔍", "Des preuves"), point("🔒", "Secrets masqués"), point("✋", "Vous décidez")),
     demoBtn);
   const draw = () => {
     const login = mode === "login";
     const pw = h("input", { type: "password", id: "pw", class: "auth-input", autocomplete: login ? "current-password" : "new-password" });
     const eye = h("button", { type: "button", class: "eye", "aria-label": "Afficher ou masquer le mot de passe",
       onclick: () => { pw.type = pw.type === "password" ? "text" : "password"; } }, "👁");
-    box.replaceChildren(
-      h("h1", { class: "auth-brand" }, h("span", { class: "gold" }, "DIGI"), h("span", { class: "blue" }, "TALIS")),
+    box.replaceChildren(h("div", { class: "home" },
       hero,
+      h("div", { class: "home-login" },
       h("form", { class: "auth-card", onsubmit: submit },
         h("h2", {}, login ? "Content de te revoir" : "Crée ton compte"),
         h("p", { class: "auth-sub" }, login ? "Connecte-toi pour retrouver Digitalis." : "Rejoins Digitalis en quelques secondes."),
@@ -82,7 +81,7 @@ function renderAuth() {
         h("button", { type: "submit", class: "auth-btn" }, login ? "Se connecter" : "Créer le compte")),
       h("p", { class: "auth-switch" }, login ? "Pas encore de compte ? " : "Déjà un compte ? ",
         h("button", { type: "button", onclick: () => { mode = login ? "register" : "login"; draw(); } },
-          login ? "Créer un compte" : "Se connecter")), demoOut);
+          login ? "Créer un compte" : "Se connecter")))), demoOut);
   };
   const submit = async (ev) => {
     ev.preventDefault();
