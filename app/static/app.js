@@ -206,6 +206,102 @@ function healthCard(r) {
     h("p", { class: "small mut" }, "Calculé d'après les journaux fournis : 30 points retirés par problème critique, 15 par problème élevé, 5 par problème moyen."));
 }
 
+const PLAIN = {
+  "LNX-OOM": [
+    "L'ordinateur a manqué de mémoire et a fermé un programme.",
+    "Fermez les programmes inutiles. Si cela revient, demandez à un technicien d'ajouter de la mémoire."
+  ],
+  "LNX-DISK-FULL": [
+    "Le disque est plein.",
+    "Libérez de la place en supprimant ou déplaçant de gros fichiers inutiles."
+  ],
+  "LNX-FS-RO": [
+    "Le disque a un problème : il ne permet plus d'enregistrer.",
+    "Sauvegardez vos fichiers importants maintenant et appelez un technicien."
+  ],
+  "LNX-IO-ERR": [
+    "L'ordinateur a du mal à lire ou écrire sur le disque.",
+    "Sauvegardez vos fichiers et faites vérifier le disque et son câble."
+  ],
+  "LNX-SVC-TIMEOUT": [
+    "Un programme de fond a mis trop de temps à démarrer ou à s'arrêter.",
+    "Regardez les messages de ce programme pour savoir ce qui le bloque."
+  ],
+  "LNX-SVC-FAIL": [
+    "Un programme de fond s'est arrêté avec une erreur.",
+    "Consultez ses messages avant de le relancer."
+  ],
+  "LNX-SEGV": [
+    "Un programme a planté.",
+    "Mettez-le à jour. S'il plante encore, faites vérifier la mémoire."
+  ],
+  "LNX-DNS": [
+    "L'ordinateur n'arrive pas à trouver des adresses Internet.",
+    "Vérifiez la connexion et la box, puis les réglages DNS."
+  ],
+  "LNX-SSH-BRUTE": [
+    "Plusieurs tentatives de connexion ont échoué.",
+    "Si ce n'est pas vous, changez le mot de passe et prévenez un technicien."
+  ],
+  "LNX-PERM": [
+    "Un programme n'a pas l'autorisation de faire ce qu'il demande.",
+    "Vérifiez les droits avec un technicien, sans tout ouvrir à tout le monde."
+  ],
+  "WIN-1000": [
+    "Un logiciel s'est fermé brutalement.",
+    "Mettez ce logiciel à jour ou réinstallez-le."
+  ],
+  "WIN-1002": [
+    "Un logiciel s'est figé et ne répondait plus.",
+    "Fermez les programmes inutiles et mettez ce logiciel à jour."
+  ],
+  "WIN-SCM-FAIL": [
+    "Un programme de fond de Windows s'est arrêté ou n'a pas démarré.",
+    "Vérifiez l'état de ce service avant de le redémarrer."
+  ],
+  "WIN-41": [
+    "L'ordinateur a redémarré sans s'éteindre correctement.",
+    "Vérifiez le courant, la batterie et le chargeur, et que l'appareil ne chauffe pas."
+  ],
+  "WIN-6008": [
+    "La dernière extinction n'était pas prévue.",
+    "Vérifiez l'alimentation électrique."
+  ],
+  "WIN-DISK": [
+    "Le disque présente des erreurs.",
+    "Sauvegardez vos fichiers maintenant et faites vérifier le disque."
+  ],
+  "WIN-DNS": [
+    "L'ordinateur n'a pas réussi à trouver une adresse Internet.",
+    "Vérifiez la connexion, puis redémarrez la box."
+  ],
+  "WIN-4625": [
+    "Plusieurs mots de passe incorrects ont été saisis.",
+    "Si ce n'est pas vous, changez le mot de passe et prévenez un technicien."
+  ],
+  "GEN-TIMEOUT": [
+    "Une opération a pris trop de temps.",
+    "Vérifiez que le service concerné et le réseau fonctionnent."
+  ],
+  "GEN-CONN-REFUSED": [
+    "Une connexion a été refusée.",
+    "Vérifiez que le service visé est démarré et que le pare-feu ne le bloque pas."
+  ]
+};
+
+function plainCard(r) {
+  const items = r.hypotheses.map((hy) => PLAIN[hy.rule_code]).filter(Boolean).slice(0, 3);
+  if (!items.length) return "";
+  const text = items.map((x, i) => `Problème ${i + 1}. ${x[0]} Que faire ? ${x[1]}`).join(" ");
+  const read = h("button", { class: "btn sec", onclick: () => {
+    if (speechSynthesis.speaking) return speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text); u.lang = "fr-FR"; speechSynthesis.speak(u);
+  } }, "🔊 Écouter");
+  return h("div", { class: "card" }, h("b", {}, "En clair"),
+    h("ol", {}, items.map((x) => h("li", { style: "margin-bottom:10px" }, x[0], h("br"), h("span", { class: "mut" }, "Que faire : " + x[1])))),
+    "speechSynthesis" in window ? read : null);
+}
+
 function timelineCard(r) {
   const seen = new Map();
   r.hypotheses.forEach((hy) => hy.evidence.forEach((e) => {
@@ -226,7 +322,7 @@ async function viewReport(c) {
       h("div", { class: "mut small" }, "INCIDENT • GRAVITÉ ", badge(r.severity)),
       h("h2", {}, r.status === "no_match" ? "Aucune signature connue" : r.hypotheses[0].title),
       h("p", {}, r.summary), h("p", { class: "small mut" }, `${r.events_analyzed} événements • ${r.os_family} • règles ${r.ruleset_version} • ${fmtDate(r.created_at)}`)));
-  c.append(healthCard(r), timelineCard(r));
+  c.append(healthCard(r), plainCard(r), timelineCard(r));
   if (r.ai_note) c.append(h("div", { class: "msg info" }, r.ai_note + " — diagnostic par règles affiché."));
   if (r.ai_explanation) c.append(h("div", { class: "card" }, h("b", {}, "Explication IA (à vérifier) "), h("p", {}, r.ai_explanation.summary),
     h("p", { class: "small mut" }, r.ai_explanation.notice)));
