@@ -61,9 +61,10 @@ def run_diagnostic_job(job_id: str, import_id: str, ai_consent: bool, app):
             if ai_consent:
                 adapter = default_adapter(app.config.get("AI_PROVIDER", "none"))
                 if adapter:
-                    ai_result = run_ai(adapter, diag, events)
-                    if ai_result:
-                        diag["ai_explanation"] = ai_result
+                    ai_explanation, ai_note = run_ai(adapter, diag, events)
+                    if ai_explanation:
+                        diag["ai_explanation"] = ai_explanation
+                    diag["ai_note"] = ai_note
 
             diag_id = new_id()
             db.execute(
