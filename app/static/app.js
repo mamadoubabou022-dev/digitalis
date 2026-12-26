@@ -193,6 +193,32 @@ if (status === "done") {
       h("div", { class: "row", style: "margin-top:14px" }, btn, demo)));
 }
 
+const PENALTY = { critical: 30, error: 15, warning: 5 };
+
+function healthCard(r) {
+  const score = Math.max(0, 100 - r.hypotheses.reduce((n, hy) => n + (PENALTY[hy.severity] || 0), 0));
+  const [level, label] = score >= 80 ? ["green", "Bon état"] : score >= 50 ? ["amber", "À surveiller"] : ["rose", "Intervention conseillée"];
+  return h("div", { class: "card health " + level },
+    h("div", { class: "mut small" }, "SCORE DE SANTÉ (indicatif)"),
+    h("div", { class: "score" }, score, h("small", {}, " / 100")),
+    h("b", {}, label),
+    h("div", { class: "gauge" }, h("i", { style: "width:" + score + "%" })),
+    h("p", { class: "small mut" }, "Calculé d'après les journaux fournis : 30 points retirés par problème critique, 15 par problème élevé, 5 par problème moyen."));
+}
+
+function timelineCard(r) {
+  const seen = new Map();
+  r.hypotheses.forEach((hy) => hy.evidence.forEach((e) => {
+    if (e.timestamp_utc && !seen.has(e.event_id)) seen.set(e.event_id, { e, title: hy.title, severity: hy.severity });
+  }));
+  const items = [...seen.values()].sort((a, b) => Date.parse(a.e.timestamp_utc) - Date.parse(b.e.timestamp_utc));
+  if (!items.length) return "";
+  return h("div", { class: "card" }, h("b", {}, "Chronologie de l'incident"),
+    h("p", { class: "small mut" }, "Du plus ancien au plus récent. L'ordre seul ne prouve pas la cause."),
+    h("ol", { class: "timeline" }, items.map((x) => h("li", { class: "t-" + x.severity },
+      h("div", { class: "small mut" }, fmtDate(x.e.timestamp_utc)), h("div", {}, x.title + " "), badge(x.severity)))));
+}
+
 async function viewReport(c) {
   const r = await api("/diagnostics/" + state.current);
   c.append(h("div", { class: "row" }, h("button", { class: "btn sec", onclick: () => go("history") }, "← Historique")),
@@ -200,6 +226,7 @@ async function viewReport(c) {
       h("div", { class: "mut small" }, "INCIDENT • GRAVITÉ ", badge(r.severity)),
       h("h2", {}, r.status === "no_match" ? "Aucune signature connue" : r.hypotheses[0].title),
       h("p", {}, r.summary), h("p", { class: "small mut" }, `${r.events_analyzed} événements • ${r.os_family} • règles ${r.ruleset_version} • ${fmtDate(r.created_at)}`)));
+  c.append(healthCard(r), timelineCard(r));
   if (r.ai_note) c.append(h("div", { class: "msg info" }, r.ai_note + " — diagnostic par règles affiché."));
   if (r.ai_explanation) c.append(h("div", { class: "card" }, h("b", {}, "Explication IA (à vérifier) "), h("p", {}, r.ai_explanation.summary),
     h("p", { class: "small mut" }, r.ai_explanation.notice)));

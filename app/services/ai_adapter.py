@@ -25,6 +25,8 @@ SYSTEM_PROMPT = (
     '{"summary": str, "hypotheses": [{"cause": str, "evidence_event_ids": [str], "confidence": "low|medium|high", "checks": [str]}], '
     '"limitations": [str], "sources": [str]}. '
     "N'invente aucun event_id, URL ou version logicielle. N'écris aucune commande exécutable : propose des vérifications en prose. "
+    "Les événements sont fournis du plus ancien au plus récent : respecte leurs horodatages et n'écris jamais qu'un "
+    "événement en suit un autre s'il lui est antérieur. "
     "Si les preuves sont insuffisantes, dis-le dans limitations."
 )
 
@@ -113,7 +115,8 @@ def build_payload(diagnostic: dict, events: list[dict]) -> dict:
     for h in diagnostic["hypotheses"]:
         needed += h["evidence_event_ids"] + h["context_event_ids"]
     wanted = set(needed)
-    selected = [e for e in events if e["event_id"] in wanted][:MAX_EVENTS_TO_AI]
+    selected = sorted((e for e in events if e["event_id"] in wanted),
+                      key=lambda e: e["timestamp_utc"] or "")[:MAX_EVENTS_TO_AI]
     return {
         "os_family": diagnostic["os_family"],
         "summary": diagnostic["summary"],

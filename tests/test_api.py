@@ -243,3 +243,9 @@ def test_errors_are_structured_without_stacktrace(client, auth):
 def test_security_headers_present(client):
     r = client.get("/")
     assert r.headers["X-Content-Type-Options"] == "nosniff" and "script-src 'self'" in r.headers["Content-Security-Policy"]
+
+
+def test_ai_receives_events_in_chronological_order(client, auth, ai):
+    _full_run(client, auth, name="windows_events.json", ai_consent=True)
+    stamps = [e["timestamp_utc"] for e in ai.last_payload["events"]]
+    assert stamps == sorted(stamps)

@@ -63,3 +63,14 @@ radial-gradient(circle at 25% 92%,#8a6d3b 0 2px,transparent 3px),radial-gradient
 .auth-card .msg{margin:14px 0 0}
 .auth-switch{color:#9a9aae;text-align:center;margin-top:22px}
 .auth-switch button{background:none;border:0;padding:0;color:#ecd08f;font:inherit;cursor:pointer}
+.health .score{font-size:48px;font-weight:700;line-height:1.1}
+.health .score small{font-size:16px;color:var(--mut);font-weight:400}
+.health.green .score,.health.green b{color:var(--green)} .health.amber .score,.health.amber b{color:var(--amber)} .health.rose .score,.health.rose b{color:var(--rose)}
+.gauge{height:10px;background:var(--panel2);border-radius:999px;margin-top:10px;overflow:hidden}
+.gauge i{display:block;height:100%;background:var(--green)}
+.health.amber .gauge i{background:var(--amber)} .health.rose .gauge i{background:var(--rose)}
+.timeline{list-style:none;margin:0;padding:0}
+.timeline li{position:relative;border-left:2px solid var(--line);padding:0 0 16px 18px;margin-left:6px}
+.timeline li:last-child{padding-bottom:0}
+.timeline li::before{content:"";position:absolute;left:-7px;top:4px;width:12px;height:12px;border-radius:50%;background:var(--green)}
+.timeline li.t-critical::before,.timeline li.t-error::before{background:var(--rose)} .timeline li.t-warning::before{background:var(--amber)}
