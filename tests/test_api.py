@@ -275,3 +275,10 @@ def test_email_confirmation_required_before_login(client, app, monkeypatch):
     assert client.post("/api/auth/confirm", json={"token": token, "password": creds["password"]}).status_code == 200
     assert client.post("/api/auth/login", json=creds).status_code == 200
     assert client.post("/api/auth/confirm", json={"token": token, "password": creds["password"]}).status_code == 400
+
+
+def test_pages_publiques_et_referencement():
+    from app import create_app
+    client = create_app({"TESTING": True, "DATABASE": ":memory:"}).test_client()
+    for path in ("/mentions-legales", "/confidentialite", "/robots.txt", "/sitemap.xml", "/static/favicon.svg"):
+        assert client.get(path).status_code == 200, path

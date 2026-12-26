@@ -4,7 +4,7 @@ from __future__ import annotations
 import logging
 
 import click
-from flask import Flask, jsonify, send_from_directory
+from flask import Flask, jsonify, request, send_from_directory
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 from app.config import Config
@@ -21,7 +21,7 @@ limiter = Limiter(
 def create_app(overrides: dict | None = None, ai_adapter=None) -> Flask:
     app = Flask(__name__, static_folder="static", static_url_path="/static")
     # Derrière le proxy de l'hébergeur : limiter par adresse du visiteur, pas par celle du proxy.
-    app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1)  # type: ignore[method-assign]
+    app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1)  # type: ignore[method-assign]
     static_folder = app.static_folder
     if static_folder is None:
         raise RuntimeError("Le dossier des fichiers statiques doit être configuré.")
@@ -62,6 +62,25 @@ def create_app(overrides: dict | None = None, ai_adapter=None) -> Flask:
     @app.get("/architecture")
     def architecture():
             return send_from_directory(static_folder, "architecture.html")
+    @app.get("/mentions-legales")
+    def legal():
+        return send_from_directory(static_folder, "mentions-legales.html")
+
+    @app.get("/confidentialite")
+    def privacy():
+        return send_from_directory(static_folder, "confidentialite.html")
+
+    @app.get("/robots.txt")
+    def robots():
+        return (f"User-agent: *\nAllow: /\nDisallow: /api/\nSitemap: {request.url_root}sitemap.xml\n",
+                200, {"Content-Type": "text/plain; charset=utf-8"})
+
+    @app.get("/sitemap.xml")
+    def sitemap():
+        urls = "".join(f"<url><loc>{request.url_root}{p}</loc></url>" for p in ("", "mentions-legales", "confidentialite"))
+        return (f'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{urls}</urlset>',
+                200, {"Content-Type": "application/xml"})
+
     @app.get("/healthz")
     @app.get("/health")
     def health():

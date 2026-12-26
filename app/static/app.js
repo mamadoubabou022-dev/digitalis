@@ -45,7 +45,7 @@ let confirmToken = new URLSearchParams(location.search).get("confirm");
 
 function renderAuth() {
   let mode = "login";
-  const box = h("div", { class: "auth-page" });
+  const box = h("main", { class: "auth-page" });
   const demoOut = h("div", { class: "demo-out" });
   const demoBtn = h("button", { type: "button", class: "demo-btn", onclick: async () => {
     demoBtn.disabled = true;
@@ -74,7 +74,9 @@ function renderAuth() {
       h("p", { class: "auth-switch" }, login ? "Pas encore de compte ? " : "Déjà un compte ? ",
         h("button", { type: "button", onclick: () => { mode = login ? "register" : "login"; draw(); } },
           login ? "Créer un compte" : "Se connecter")),
-      demoBtn, demoOut);
+      demoBtn, demoOut,
+      h("footer", { class: "legal-links" }, h("a", { href: "/mentions-legales" }, "Mentions légales"), " · ",
+        h("a", { href: "/confidentialite" }, "Confidentialité")));
   };
   const submit = async (ev) => {
     ev.preventDefault();
