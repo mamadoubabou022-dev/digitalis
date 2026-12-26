@@ -25,8 +25,9 @@ class GroqAdapter:
                 {"role": "user", "content": json.dumps(payload, ensure_ascii=False)}
             ],
             "temperature": 0.2,
-            "max_tokens": 1500,
-            "response_format": {"type": "json_object"}
+            "max_tokens": 2000,
+            "response_format": {"type": "json_object"},
+            "reasoning_effort": "low"
         }).encode("utf-8")
 
         req = urllib.request.Request(
