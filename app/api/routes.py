@@ -3,16 +3,19 @@ from __future__ import annotations
 from app import limiter
 import hashlib
 import json
+import os
 import re
 import sqlite3
 import threading
 from datetime import datetime, timedelta, timezone
 
+import jwt
 from flask import Blueprint, Response, current_app, g, jsonify, request
 
 from app.db import audit, get_db, new_id, now, purge_expired
-from app.security.auth import (SCOPE_COLLECTOR, SCOPE_USER, error, hash_password, make_token, require_auth, verify_password)
+from app.security.auth import (SCOPE_COLLECTOR, SCOPE_USER, SCOPE_VERIFY, error, hash_password, make_token, require_auth, verify_password)
 from app.services import parsers
+from app.services.mailer import send_mail
 from app.services.ai_adapter import run_ai
 from app.services.diagnostic import build_diagnostic
 from app.services.remediation import CATALOG
@@ -38,15 +41,58 @@ def register():
         return error(400, "invalid_email", "Adresse e-mail invalide.")
     if len(pw) < 10:
         return error(400, "weak_password", "Mot de passe trop court (10 caractères minimum).")
-    uid = new_id()
-    try:
-        get_db().execute("INSERT INTO users(id,email,role,password_hash,status,created_at) VALUES (?,?,?,?,?,?)",
-                         (uid, email, "beginner", hash_password(pw), "active", now()))
-    except sqlite3.IntegrityError:
+    cfg = current_app.config
+    confirm = bool(cfg["BREVO_API_KEY"] and cfg["MAIL_FROM"])
+    db = get_db()
+    row = db.execute("SELECT id, status FROM users WHERE email = ?", (email,)).fetchone()
+    pw_hash = hash_password(pw)
+    if row is None:
+        uid = new_id()
+        try:
+            db.execute("INSERT INTO users(id,email,role,password_hash,status,created_at) VALUES (?,?,?,?,?,?)",
+                       (uid, email, "beginner", pw_hash, "pending" if confirm else "active", now()))
+        except sqlite3.IntegrityError:
+            return error(409, "email_taken", "Un compte existe déjà avec cet e-mail.")
+    elif row["status"] == "pending" and confirm:  # nouvel essai : nouveau lien, l'ancien devient invalide
+        uid = row["id"]
+        db.execute("UPDATE users SET password_hash = ? WHERE id = ?", (pw_hash, uid))
+    else:
         return error(409, "email_taken", "Un compte existe déjà avec cet e-mail.")
     audit(uid, "register", uid)
-    get_db().commit()
-    return jsonify({"id": uid, "email": email, "role": "beginner"}), 201
+    db.commit()
+    if confirm:
+        token = make_token(uid, pw_hash[-16:], scope=SCOPE_VERIFY, ttl=24 * 3600)
+        link = f"{cfg['PUBLIC_URL'].rstrip('/')}/?confirm={token}"
+        try:
+            send_mail(cfg["BREVO_API_KEY"], cfg["MAIL_FROM"], email, "Confirmez votre compte Digitalis",
+                      f"Bonjour,\n\nPour activer votre compte Digitalis, ouvrez ce lien (valable 24 h) :\n{link}\n\n"
+                      "Si vous n'êtes pas à l'origine de cette demande, ignorez ce message.")
+        except OSError:
+            current_app.logger.exception("Envoi de l'e-mail de confirmation impossible")
+            return error(502, "mail_failed", "L'e-mail n'a pas pu être envoyé. Réessayez dans quelques minutes.")
+    return jsonify({"id": uid, "email": email, "role": "beginner", "confirmation_required": confirm}), 201
+
+
+@bp.post("/auth/confirm")
+@limiter.limit("10 per minute")
+def confirm_account():
+    """Active un compte : il faut le lien reçu par e-mail ET le mot de passe choisi à l'inscription."""
+    d = request.get_json(silent=True) or {}
+    try:
+        claims = jwt.decode(str(d.get("token", "")), current_app.config["SECRET_KEY"], algorithms=["HS256"])
+    except jwt.PyJWTError:
+        claims = {}
+    db = get_db()
+    row = db.execute("SELECT * FROM users WHERE id = ?", (claims.get("sub", ""),)).fetchone()
+    if (claims.get("scope") != SCOPE_VERIFY or row is None or row["status"] != "pending"
+            or claims.get("role") != row["password_hash"][-16:]):
+        return error(400, "invalid_link", "Lien invalide, expiré ou déjà utilisé.")
+    if not verify_password(row["password_hash"], str(d.get("password", ""))):
+        return error(401, "bad_credentials", "Mot de passe incorrect.")
+    db.execute("UPDATE users SET status = 'active' WHERE id = ?", (row["id"],))
+    audit(row["id"], "confirm_email", row["id"])
+    db.commit()
+    return jsonify({"status": "active"})
 
 
 @bp.post("/auth/login")
@@ -71,6 +117,21 @@ def login():
 def me():
     return jsonify({"id": g.user["id"], "email": g.user["email"], "role": g.user["role"],
                     "ai_available": current_app.config["AI_PROVIDER"] != "none"})
+
+
+# ----------------------------------------------------------------------------- démonstration publique
+@bp.get("/demo/report")
+@limiter.limit("30 per minute")
+def demo_report():
+    """Rapport d'exemple sans compte : fichier fixe du projet, règles seules, sans IA ni enregistrement."""
+    path = os.path.join(current_app.root_path, "..", "samples", "windows_events.json")
+    with open(path, encoding="utf-8") as f:
+        _, events = parsers.parse_content(f.read(), filename="windows_events.json", os_hint=None, pasted=False)
+    report = build_diagnostic(events)
+    by_id = {e["event_id"]: e for e in events}
+    for hyp in report["hypotheses"]:
+        hyp["evidence"] = [by_id[i] for i in hyp["evidence_event_ids"] if i in by_id]
+    return jsonify(report)
 
 
 # ----------------------------------------------------------------------------- imports

@@ -74,3 +74,9 @@ radial-gradient(circle at 25% 92%,#8a6d3b 0 2px,transparent 3px),radial-gradient
 .timeline li:last-child{padding-bottom:0}
 .timeline li::before{content:"";position:absolute;left:-7px;top:4px;width:12px;height:12px;border-radius:50%;background:var(--green)}
 .timeline li.t-critical::before,.timeline li.t-error::before{background:var(--rose)} .timeline li.t-warning::before{background:var(--amber)}
+.hero{width:100%;max-width:420px;text-align:center;margin-bottom:20px}
+.tagline{font-size:19px;margin:0 0 14px}
+.points{list-style:none;padding:0;margin:0 0 18px;color:#9a9aae}
+.points li{margin-bottom:6px}
+.points b{color:#ecd08f}
+.demo-out{width:100%;max-width:720px;margin-top:24px}

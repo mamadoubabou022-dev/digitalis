@@ -249,3 +249,29 @@ def test_ai_receives_events_in_chronological_order(client, auth, ai):
     _full_run(client, auth, name="windows_events.json", ai_consent=True)
     stamps = [e["timestamp_utc"] for e in ai.last_payload["events"]]
     assert stamps == sorted(stamps)
+
+
+def test_public_demo_report_stores_nothing_and_calls_no_ai(client, ai, app):
+    r = client.get("/api/demo/report")
+    assert r.status_code == 200 and r.get_json()["hypotheses"][0]["evidence"]
+    assert "[MASQUÉ]" in r.get_data(as_text=True) or "MASQU" in r.get_data(as_text=True)
+    assert ai.calls == 0
+    with app.app_context():
+        from app.db import get_db
+        assert get_db().execute("SELECT COUNT(*) c FROM diagnostics").fetchone()["c"] == 0
+
+
+def test_email_confirmation_required_before_login(client, app, monkeypatch):
+    sent = []
+    monkeypatch.setattr("app.api.routes.send_mail", lambda *a: sent.append(a))
+    app.config.update(BREVO_API_KEY="k", MAIL_FROM="x@e.org", PUBLIC_URL="https://d.example")
+    creds = {"email": "new@e.org", "password": "long-enough-pw"}
+    r = client.post("/api/auth/register", json=creds)
+    assert r.status_code == 201 and r.get_json()["confirmation_required"]
+    assert client.post("/api/auth/login", json=creds).status_code == 401
+    token = sent[0][4].split("?confirm=")[1].split()[0]
+    assert client.get("/api/me", headers={"Authorization": "Bearer " + token}).status_code == 403
+    assert client.post("/api/auth/confirm", json={"token": token, "password": "wrong-password"}).status_code == 401
+    assert client.post("/api/auth/confirm", json={"token": token, "password": creds["password"]}).status_code == 200
+    assert client.post("/api/auth/login", json=creds).status_code == 200
+    assert client.post("/api/auth/confirm", json={"token": token, "password": creds["password"]}).status_code == 400

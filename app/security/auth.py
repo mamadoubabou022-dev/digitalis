@@ -10,6 +10,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 
 ROLE_LEVEL = {"beginner": 1, "technician": 2, "admin": 3}
 SCOPE_USER, SCOPE_COLLECTOR = "user", "collector"
+SCOPE_VERIFY = "verify"  # lien de confirmation : ne donne accès à rien d'autre
 
 
 def hash_password(pw: str) -> str:

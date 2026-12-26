@@ -16,3 +16,7 @@ class Config:
     AI_PROVIDER = os.environ.get("DIGITALIS_AI_PROVIDER", "none")
     ALLOW_REGISTRATION = os.environ.get("DIGITALIS_ALLOW_REGISTRATION", "1") == "1"
     TESTING = False
+    # Confirmation d'inscription par e-mail : active dès que la clé et l'expéditeur sont renseignés.
+    BREVO_API_KEY = os.environ.get("BREVO_API_KEY", "")
+    MAIL_FROM = os.environ.get("DIGITALIS_MAIL_FROM", "")
+    PUBLIC_URL = os.environ.get("DIGITALIS_PUBLIC_URL") or os.environ.get("RENDER_EXTERNAL_URL") or "http://127.0.0.1:5000"

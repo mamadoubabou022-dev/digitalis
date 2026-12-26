@@ -41,9 +41,29 @@ function flash(container, kind, text) {
 }
 
 /* ------------------------------------------------------------------ connexion */
+let confirmToken = new URLSearchParams(location.search).get("confirm");
+
 function renderAuth() {
   let mode = "login";
   const box = h("div", { class: "auth-page" });
+  const demoOut = h("div", { class: "demo-out" });
+  const demoBtn = h("button", { type: "button", class: "auth-btn", onclick: async () => {
+    demoBtn.disabled = true;
+    try {
+      const r = await api("/demo/report");
+      demoOut.replaceChildren(h("p", { class: "mut small" }, "Exemple fictif d'un PC Windows, analysé par les règles (sans IA)."),
+        healthCard(r), plainCard(r), timelineCard(r));
+      demoOut.scrollIntoView({ behavior: "smooth" });
+    } catch (e) { flash(demoOut, "err", e.message); }
+    demoBtn.disabled = false;
+  } }, "▶ Voir une démonstration sans compte");
+  const hero = h("div", { class: "hero" },
+    h("p", { class: "tagline" }, "Votre PC a un problème ? Digitalis lit ses journaux et vous l'explique."),
+    h("ul", { class: "points" },
+      h("li", {}, h("b", {}, "Des preuves"), " pour chaque conclusion"),
+      h("li", {}, h("b", {}, "Vos secrets masqués"), " avant l'analyse"),
+      h("li", {}, h("b", {}, "Aucune commande"), " exécutée sans vous")),
+    demoBtn);
   const draw = () => {
     const login = mode === "login";
     const pw = h("input", { type: "password", id: "pw", class: "auth-input", autocomplete: login ? "current-password" : "new-password" });
@@ -51,6 +71,7 @@ function renderAuth() {
       onclick: () => { pw.type = pw.type === "password" ? "text" : "password"; } }, "👁");
     box.replaceChildren(
       h("h1", { class: "auth-brand" }, h("span", { class: "gold" }, "DIGI"), h("span", { class: "blue" }, "TALIS")),
+      hero,
       h("form", { class: "auth-card", onsubmit: submit },
         h("h2", {}, login ? "Content de te revoir" : "Crée ton compte"),
         h("p", { class: "auth-sub" }, login ? "Connecte-toi pour retrouver Digitalis." : "Rejoins Digitalis en quelques secondes."),
@@ -61,13 +82,23 @@ function renderAuth() {
         h("button", { type: "submit", class: "auth-btn" }, login ? "Se connecter" : "Créer le compte")),
       h("p", { class: "auth-switch" }, login ? "Pas encore de compte ? " : "Déjà un compte ? ",
         h("button", { type: "button", onclick: () => { mode = login ? "register" : "login"; draw(); } },
-          login ? "Créer un compte" : "Se connecter")));
+          login ? "Créer un compte" : "Se connecter")), demoOut);
   };
   const submit = async (ev) => {
     ev.preventDefault();
     const email = box.querySelector("#email").value, password = box.querySelector("#pw").value;
     try {
-      if (mode === "register") await api("/auth/register", { method: "POST", body: { email, password } });
+      if (mode === "register") {
+        const reg = await api("/auth/register", { method: "POST", body: { email, password } });
+        if (reg.confirmation_required) {
+          mode = "login"; draw();
+          return flash(box.querySelector(".auth-card"), "ok", "E-mail envoyé. Ouvrez le lien reçu pour activer votre compte (regardez aussi les spams).");
+        }
+      }
+      if (confirmToken) {
+        await api("/auth/confirm", { method: "POST", body: { token: confirmToken, password } });
+        confirmToken = null; history.replaceState(null, "", "/");
+      }
       const r = await api("/auth/login", { method: "POST", body: { email, password } });
       state.token = r.access_token; state.user = r.user;
       state.user.ai_available = (await api("/me")).ai_available;
@@ -76,6 +107,7 @@ function renderAuth() {
   };
   draw();
   root.replaceChildren(box);
+  if (confirmToken) flash(box.querySelector(".auth-card"), "info", "Dernière étape : saisissez votre e-mail et votre mot de passe, puis touchez « Se connecter » pour activer le compte.");
 }
 
 /* ------------------------------------------------------------------ cadre */
